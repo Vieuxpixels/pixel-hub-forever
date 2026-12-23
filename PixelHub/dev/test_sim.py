@@ -1,0 +1,622 @@
+import lupa.lua51 as L
+import os
+R=os.path.join(os.path.dirname(os.path.abspath(__file__)),"..","")
+lua=L.LuaRuntime(unpack_returned_tuples=True)
+lua.execute(r'''
+log={} frames={} timers={} calls={} UNKNOWNOBJECT='Inconnu' function GetLocale() return LOCALE or 'frFR' end
+local function N(t) return setmetatable(t or {}, {__index=function(_,k) return nil end}) end
+local M={} M.__index=function(f,k)
+ if type(k)=="string" and k:match("^%u") then
+  local real=M[k]; if real then return real end
+  if k:match("^Create") then return function(s,...) return new(k,nil,s) end end
+  assert(KNOWN[k], "methode inconnue "..k)
+  return function() end end end
+function new(ty,name,parent) local f=setmetatable({ty=ty,name=name,parent=parent,sc={},shown=true,pts={}},M) frames[#frames+1]=f if name then _G[name]=f end return f end
+KNOWN={} function M:Cancel() end function M:RegisterEvent(e) self.ev=self.ev or {} self.ev[e]=true end M.RegisterUnitEvent=M.RegisterEvent function M:SetAttribute(k,v) self.at=self.at or {} self.at[k]=v end function M:SetTexCoord(l,r,t,b) assert(l>=0 and r<=1 and l<r and t<b and t>=0 and b<=1) end function M:SetSize(w) self.w=w end
+for w in ("SetHorizTile SetHyperlink SetVertTile SetVertexColor SetCreature SetFacing SetNumeric SetItemByID AddDoubleLine SetMultiLine SetScrollChild SetVerticalScroll HighlightText SetWordWrap SetTextInsets EnableKeyboard SetPropagateKeyboardInput SetAllPoints SetColorTexture SetWidth SetHeight SetTexture SetFont SetTextColor SetJustifyH SetShadowOffset SetShadowColor SetMovable SetClampedToScreen EnableMouse RegisterForDrag RegisterForClicks StartMoving StopMovingOrSizing SetUserPlaced SetToplevel Raise SetTextScale SetFromAlpha SetToAlpha SetDuration SetOrder SetStartDelay Play Stop SetAtlas SetAlpha SetDesaturated SetBlendMode SetHighlightTexture  SetHitRectInsets SetPortraitToAsset SetTitle SetVertexColor SetColorTexture SetScale SetUnit SetFacing SetAnimation SetHeight SetFixedFrameStrata SetFixedFrameLevel SetFrameLevel SetGradient SetRotation"):gmatch("%S+") do KNOWN[w]=true end
+bit=bit or {band=function(a,b) local r,m=0,1 while a>0 and b>0 do if a%2==1 and b%2==1 then r=r+m end a,b,m=math.floor(a/2),math.floor(b/2),m*2 end return r end} GetInventoryItemTexture=function() return 1 end
+for w in ("SetClipsChildren ClearModel SetKeepModelOnHide SetCamDistanceScale"):gmatch("%S+") do KNOWN[w]=true end UnitIsVisible=function() return true end
+function M:SetScript(k,f) self.sc[k]=f end function M:GetScript(k) return self.sc[k] end
+function M:HookScript(k,f) local o=self.sc[k] self.sc[k]=function(...) if o then o(...) end f(...) end end
+function M:Show() local w=self.shown self.shown=true if not w and self.sc.OnShow then self.sc.OnShow(self) end end
+function M:Hide() self.shown=false end function M:SetShown(v) if v then self:Show() else self:Hide() end end function M:IsShown() return self.shown end
+function M:SetText(t) self.text=t end function M:GetStringWidth() return 100 end
+function M:SetPoint(...) self.pts[#self.pts+1]={...} end function M:ClearAllPoints() self.pts={} end
+function M:GetPoint() return "CENTER",nil,"CENTER",12,34 end
+function M:SetFrameStrata(s) if not self.fixed then self.strata=s end end function M:GetParent() return self.parent end function M:GetFrameLevel() return 5 end
+function M:SetFixedFrameStrata(v) self.fixed=v end function M:HasFixedFrameStrata() return self.fixed or false end function M:HasFixedFrameLevel() return true end
+function M:GetAlpha() return 1 end function M:GetNumPoints() return self.pts and #self.pts or 0 end function M:IsProtected() return false end function M:IsObjectType(t) return t==self.ty end
+function M:GetCenter() return self.cx or 0,0 end function M:GetEffectiveScale() return 1 end function M:GetWidth() return self.w or 0 end
+function issecurevariable(a) return a=="BlizzBtn" end
+function M:GetName() return self.name end function M:IsForbidden() return false end
+function M:SetParent(p) self.parent=p end function M:GetFrameStrata() return self.strata end function M:GetObjectType() return self.ty end
+function M:GetChildren() local r={} for _,f in ipairs(frames) do if f.parent==self then r[#r+1]=f end end return unpack(r) end
+function M:SetChecked(v) self.ck=v end function M:GetChecked() return self.ck end
+SPELLBOOK_FONT_COLOR={GetRGB=function() return .2,.1,.05 end} QuestFont_Huge={GetFont=function() return "m",18,"" end}
+SOUNDKIT=setmetatable({},{__index=function(_,k) SND=SND or {} SND[k]=true return 1 end}) function PlaySound(i) assert(i) end function UIFrameFadeIn() end
+for i,n in ipairs({"Force","Agi","Endu","Int","Esprit"}) do _G["SPELL_STAT"..i.."_NAME"]=n end HEALTH="Vie" MANA="Mana"
+FILT={available=true,unavailable=false} function IsTradeskillTrainer() return false end C_Trainer={GetTrainerType=function() return 0 end}
+function GetTrainerServiceTypeFilter(k) return FILT[k] end function SetTrainerServiceTypeFilter(k,v) FILT[k]=v end
+SV={{"A","available",1,8,100},{"B","unavailable",2,16,300},{"C","unavailable",3,16,200},{"D","used",4,2,5}}
+function GetNumTrainerServices() return FILT.unavailable and 4 or 1 end function GetTrainerServiceInfo(i) local x=SV[i] return x[1],x[2],x[3],x[4],"" end function GetTrainerServiceCost(i) return SV[i][5],false end C_TooltipInfo={GetTrainerService=function(i) return {id=900+i} end}
+Enum={ItemClass={Consumable=0,Weapon=2,Gem=3,Armor=4,Reagent=5,Tradegoods=7,ItemEnhancement=8,Recipe=9},TrainerType={General=0},AddOnProfilerMetric={LastTime=3},PowerType={Mana=0},SpellBookSpellBank={Player=0},SpellBookItemType={Spell=1},WeaponSlot={MainHand=0}} RAID_CLASS_COLORS={HUNTER={r=.6,g=.8,b=.4}}
+function UnitStat(u,i) return 20,20+i end function UnitHealthMax() return 200 end function UnitPowerMax() return 150 end function M:IsMouseOver() return MOUSE end
+C_SpellBook={GetCurrentLevelSpells=function(l) if l==13 then return {5,6} end end,GetNumSpellBookSkillLines=function() return 1 end,GetSpellBookSkillLineInfo=function() return {itemIndexOffset=0,numSpellBookItems=3} end,GetSpellBookItemInfo=function(s) return {spellID=s} end,GetSpellBookItemLevelLearned=function(s) return s==2 and 14 or 1 end}
+C_Spell={GetSpellTexture=function() return 1 end,GetSpellName=function(id) return SPN and SPN[id] and SPN[id][1] or id==7620 and "Pêche" or nil end,GetSpellSubtext=function(id) return SPN and SPN[id] and SPN[id][2] or "" end}
+function GetProfessions() return nil,nil,nil,4 end function GetProfessionInfo() return "Pêche",1,RANK or 75,150,0,0,356,5 end function GetRealZoneText() return "Fossoyeuse" end function GetBindingText(k) return k end
+INV={[16]=2493,[17]=77} function GetInventoryItemID(_,s) return INV[s] end function ClearOverrideBindings() BOUND=nil end function SetOverrideBinding(_,_,k,a) BOUND=k..":"..a end function SetOverrideBindingClick(_,_,k,b) BOUND=k..":"..b end
+CV={Sound_MusicVolume="0.1",Sound_SFXVolume="0.3",SoftTargetInteract="1"} C_CVar={GetCVar=function(n) return CV[n] end,SetCVar=function(n,v) CV[n]=v return true end} function IsAltKeyDown() return false end IsControlKeyDown=IsAltKeyDown
+function GetMerchantNumItems() return 0 end ERR_FISH_ESCAPED="Perdu !" CopyTable=function(t) local r={} for k,v in pairs(t) do r[k]=v end return r end C_CVar.GetCVarDefault=function(n) return "2" end C_VideoOptions={} function M:GetUnboundedStringWidth() return 80 end GetQuestID=function() return 0 end tContains=function(t,v) for _,x in ipairs(t) do if x==v then return true end end return false end function M:GetVerticalScroll() return 0 end function M:GetVerticalScrollRange() return 0 end function time() return 1000 end BLIZZ=0 HANDLER=function() BLIZZ=BLIZZ+1 end function geterrorhandler() return HANDLER end function seterrorhandler(f) HANDLER=f end function debugstack() return "Interface/AddOns/Blizzard_X/a.lua:1\nInterface/AddOns/Fautif/b.lua:2" end function debuglocals() return "x = 1" end EventUtil={} EVR={} EventRegistry={RegisterCallback=function(_,e,f) local o=EVR[e] EVR[e]=o and function(...) o(...) f(...) end or f end} function M:ShowHighlighted() self.sel=false self:Show() end function M:ShowSelected() self.sel=true self:Show() end
+function M:GetRect() local r=rawget(self,"rc") or {300,300,200,28} return unpack(r) end function GetCursorPosition() return CX or 0,CY or 0 end EditModeManagerFrame=new("Frame","EditModeManagerFrame") EditModeManagerFrame.SelectSystem=function() end EditModeMagnetismManager={magneticFrames={}} function PickupInventoryItem() end function PutItemInBackpack() end ChatFrame1=new("Frame") ChatFrame1.reg=true function M:IsEventRegistered() return self.reg end function M:UnregisterEvent() self.reg=false end
+function RequestTimePlayed() assert(not ChatFrame1.reg) end function CreateColor(...) assert(select('#',...)==4) return {} end function UnitClass() return 'Chasseur','HUNTER' end C_Texture={GetAtlasInfo=function() return {width=1612,height=856,leftTexCoord=0,rightTexCoord=.8,topTexCoord=.1,bottomTexCoord=.9} end,GetAtlasExists=function() return true end}
+TPL={EditModeSystemSelectionTemplate=1,SecureActionButtonTemplate=1,PortraitFrameTemplate=1,UIPanelButtonTemplate=1,UICheckButtonTemplate=1,TooltipBackdropTemplate=1}
+function CreateFrame(t,n,p,x) assert(not x or TPL[x]) return new(t,n,p) end
+UIParent=new("Frame","UIParent") Minimap=new("Minimap","Minimap",UIParent)
+db1=new("Button","LibDBIcon10_Zeta",Minimap) db2=new("Button","LibDBIcon10_Alpha",Minimap) db1.fadeOut={Play=function() FADE="play" end,Stop=function() FADE="stop" end} db1.SetAlpha=function(_,v) AL=v end db1.fixed=true db1.strata="MEDIUM"
+function mk(n,p,x,w) local b=new("Button",n,p) b.cx=x b.w=w b.sc.OnClick=function() end return b end
+Minimap.w=140 Minimap.cx=0 MinimapCluster=new("Frame","MinimapCluster",UIParent) MinimapBackdrop=new("Frame","MinimapBackdrop",Minimap)
+other=mk("BlizzBtn",Minimap,80,32) custom=mk("CustomBtn",Minimap,80,32) anon=mk(nil,MinimapBackdrop,80,32) pin=mk("Foo1",Minimap,20,24) pin2=mk("HandyNotesPin1",Minimap,80,30)
+MerchantFrame=new("Frame","MerchantFrame",UIParent) MerchantFrame.TitleContainer=new("Frame",nil,MerchantFrame)
+UISpecialFrames={} SlashCmdList={} STANDARD_TEXT_FONT="x"
+function strtrim(s) return (s:gsub("^%s+",""):gsub("%s+$","")) end
+function wipe(t) for k in pairs(t) do t[k]=nil end return t end
+function hooksecurefunc(o,k,f) local old=o[k] rawset(o,k,function(...) old(...) f(...) end) end
+C_Timer={After=function(_,f) timers[#timers+1]=f end}
+function flush() local t=timers timers={} for _,f in ipairs(t) do f() end end
+ADDONS={{"PixelHub","PixelHub"},{"OpenMap","OpenMap"}}
+C_AddOns={LoadAddOn=function(n) if n=='PixelHub_Resources' then LOADRES() end if n=='PixelHub_Gear' then LOADGEAR() end end,GetNumAddOns=function() return #ADDONS end,GetAddOnInfo=function(i) return ADDONS[i][1],ADDONS[i][2] end,IsAddOnLoaded=function() return true end}
+spike=1
+C_AddOnProfiler={IsEnabled=function() return true end,GetAddOnMetric=function(n) return n=="OpenMap" and spike or 0.1 end}
+C_Map={GetBestMapForUnit=function() return 1 end,GetPlayerMapPosition=function() return {GetXY=function() return PX or .451,.62 end} end}
+C_CurrencyInfo={GetCoinTextureString=function(n) return n.."c" end}
+function GetNetStats() return 0,0,20,35 end function GetFramerate() return 60 end function GetMoney() return 500 end
+function GetInventoryItemDurability(s) if s==5 then return 20,100 end end
+function CanMerchantRepair() return true end function GetRepairAllCost() return 100,true end function RepairAllItems() calls.rep=(calls.rep or 0)+1 end
+C_MerchantFrame={IsSellAllJunkEnabled=function() return true end,GetNumJunkItems=function() return 3 end,SellAllJunkItems=function() calls.junk=(calls.junk or 0)+1 end}
+shift=false combat=false function IsShiftKeyDown() return shift end function InCombatLockdown() return combat end
+function Ambiguate(n) return (n:gsub("%-.*","")) end function GetTime() return 100 end
+C_FriendList={IsLegacyFriendSystemEnabled=function() return true end,IsFriend=function(g) return g=="ami" end}
+C_BattleNet={GetAccountInfoByGUID=function(g) return g=="x" and {isFriend=false} or nil end}
+function IsPlayerInGuildFromGUID(g) return g=="guilde" end function DeclineGroup() calls.dec=(calls.dec or 0)+1 end function StaticPopup_Hide() end
+function UnitLevel() return 12 end function Screenshot() calls.shot=true end
+function UnitNameUnmodified() return "Arthus","Pixeltest" end Constants={CharacterNameSeparatorConsts={CHARACTERNAME_SURNAME_SEPARATOR=" "}} function GetRealmName() return "R" end function UnitFactionGroup() return "Horde" end function GetUnitSpeed() return 0,7 end
+MailFrame=new("Frame","MailFrame",UIParent) MailFrame.TitleContainer=false SendMailFrame=new("Frame","SendMailFrame",MailFrame) SendMailNameEditBox=new("Edit","E1") SendMailSubjectEditBox=new("Edit","E2") function M:SetFocus() end function M:GetText() return self.text or "" end function MailFrameTab_OnClick() end
+function SendMail() end hsf=hooksecurefunc function hooksecurefunc(a,b,c) if type(a)=="string" then return hsf(_G,a,b) end return hsf(a,b,c) end function M:EnableMouseWheel() end
+GameTooltip=new("T","GT") function M:SetOwner() end function M:AddLine() end ATTACHMENTS_MAX_RECEIVE=16 FREE=10
+BOX={{m=50,c=0,it={}},{m=0,c=0,it={11,12}},{m=0,c=500,it={13}},{m=70,c=0,it={14}},{m=0,c=0,it={99}}} WALLET=500 GetMoney=function() return WALLET end
+function GetInboxNumItems() return #BOX,#BOX end function GetInboxHeaderInfo(i) local b=BOX[i] if b then local n=0 for _ in pairs(b.it) do n=n+1 end return nil,nil,"s","t",b.m,b.c,2,n end end
+function HasInboxItem(i,s) return BOX[i] and BOX[i].it[s]~=nil end function GetInboxItem(i,s) return "n",BOX[i].it[s] end
+local function gone(i) if BOX[i].m==0 and next(BOX[i].it)==nil then table.remove(BOX,i) end end
+function TakeInboxMoney(i) WALLET=WALLET+BOX[i].m BOX[i].m=0 gone(i) fire("MAIL_SUCCESS") end function TakeInboxItem(i,s) local id=BOX[i].it[s] if id==99 then return fire("MAIL_FAILED",99) end BOX[i].it[s]=nil FREE=FREE-1 gone(i) fire("MAIL_SUCCESS",id) end
+C_Mail={SetOpeningAll=function() end,IsCommandPending=function() return false end} ATTACHMENTS_MAX_SEND=3 ATT={} CUR=nil
+BAG={{id=1,q=1,c=7,s=5,n=20},{id=2,q=1,c=7,s=5,n=3},{id=3,q=1,c=7,s=6,n=4},{id=4,q=0,c=7,s=6,n=1},{id=5,q=2,c=4,s=1,n=1,b=true},{id=6,q=1,c=0,s=1,n=5},{id=7,q=1,c=7,s=5,n=1},{id=8,q=1,c=7,s=5,n=1}}
+function HasSendMailItem(i) return ATT[i]~=nil end function GetCursorInfo() return CUR end function ClearCursor() CUR=nil end function ClickSendMailItemButton(i,rm) if rm then ATT[i].l=nil ATT[i]=nil else ATT[i]=CUR CUR.l=true CUR=nil end end
+C_Item={GetItemCount=function() return 0 end,GetWeaponEnchantInfo=function() return {} end,GetItemInfo=function() end,GetItemInfoInstant=function(id) local x=BAG[id] or {} return id,"","","",7,x.c,x.s end,GetItemSubClassInfo=function(c,s) return "sous"..s end,GetItemClassInfo=function(c) return "classe"..c end}
+function M:SetAutoFocus() end function M:SetMaxLetters() end function M:ClearFocus() end function M:HasFocus() end
+C_Container={GetContainerItemID=function(b,s) return BAG[s] and BAG[s].id end,PickupContainerItem=function(b,s) CUR=BAG[s] end,GetContainerNumSlots=function(b) return b==0 and #BAG or 0 end,GetContainerItemInfo=function(b,s) local x=BAG[s] return {itemID=x.id,quality=x.q,isBound=x.b or false,isLocked=x.l or false,stackCount=x.n} end,CalculateTotalNumberOfFreeBagSlots=function() return FREE end}
+PC=0 function debugprofilestop() PC=PC+1 return PC end function date() return "2026" end function GetZoneText() return "Z" end
+function CreateVector2D(x,y) return {x=x,y=y,GetXY=function() return x,y end} end
+C_Minimap={GetViewRadius=function() return 100 end} function GetCVar() return "0" end function GetPlayerFacing() return 0 end
+TICK={} ALLT={} C_Timer.NewTicker=function(_,f) ALLT[#ALLT+1]=f if _==1 then TICK[1]=f end return {Cancel=function() end} end
+C_Map.GetWorldPosFromMapPos=function(m,v) return m==2 and 9 or 0,CreateVector2D(1000-v.y*1000,1000-v.x*1000) end
+C_Map.GetMapPosFromWorldPos=function(c,v,m) return m,CreateVector2D((1000-v.y)/1000,(1000-v.x)/1000) end C_Map.GetUserWaypoint=function() end
+TQ=0 C_SuperTrack={GetSuperTrackedQuestID=function() return TQ end,IsSuperTrackingUserWaypoint=function() return false end}
+C_QuestLog={GetNumQuestLogEntries=function() return 0 end,GetInfo=function() end,GetTitleForQuestID=function() return "Q" end,GetQuestsOnMap=function() return {{questID=7,x=.6,y=.62},{questID=8,x=.451,y=.9}} end,GetNextWaypoint=function() end} function GetQuestUiMapID() return 1 end
+WorldMapFrame=new("Frame","WorldMapFrame",UIParent) CANV=new("Frame",nil,WorldMapFrame) CANV.w=1000 function M:GetHeight() return 1000 end function M:GetLeft() return 0 end function M:GetTop() return 0 end function M:GetRight() return 1000 end function M:GetBottom() return -1000 end
+WorldMapFrame.ScrollContainer=CANV WorldMapFrame.GetCanvas=function() return CANV end WorldMapFrame.GetCanvasScale=function() return 1 end WorldMapFrame.GetMapID=function() return 1 end WorldMapFrame.GetPinFrameLevelsManager=function() return {GetValidFrameLevel=function() return 2000 end} end
+function M:IsVisible() return self.shown end
+secret={} function issecretvalue(v) return v==secret end function canaccessvalue(v) return v~=secret end
+''')
+lua.execute('PixelHubDB={modules={vendor={repair=true,junk=true},errors={popup=true},spells={bars=true},diagnostic={spoken=true},auction={auto=true}},mail={alts={Arthus={class="HUNTER",realm="R",faction="Horde"}},favorites={Arthus=true}}}')
+lua.execute('PanoramaDB={values={farclip=7000,volumeFog=true,waterDetail=3,Gamma=1},touched={farclip=true,volumeFog=true,waterDetail=true}} function QuestLogQuests_Update() end QuestObjectiveTracker={EndLayout=function() end}')
+lua.execute('ForeverAnglerDB={key="PAGEDOWN",boost=true,autoLure=false,restock=0,biteSum=9000,biteN=775,catches={[6308]=107},zones={Fossoyeuse={k=9,e=0,bs=20,bn=2,fish={[6308]=9}}}}')
+lua.execute('CLICKS={} function WorldMapFrame:AddCanvasClickHandler(f,p) CLICKS[p]=f if p==110 then CLICK=f end end C_QuestLog.IsQuestFlaggedCompleted=function() return false end GetInstanceInfo=function() return INST or "Dehors",INST and "party" or "none",1,"",5,0,false,INST and 36 or 0 end IsInRaid=function() return false end GetNumGroupMembers=function() return 0 end C_LootHistory={GetSortedInfoForDrop=function(e,k) return LH and LH[k] end,GetInfoForEncounter=function() return {encounterName="Edwin VanCleef"} end,GetLootHistoryTime=function() return 5000 end} Enum.EncounterLootDropRollState={NeedMainSpec=0,NeedOffSpec=1,Transmog=2,Greed=3,NoRoll=4,Pass=5} C_Map.GetMapInfo=C_Map.GetMapInfo or function(m) return {name="Zone"..m,mapID=m} end CanDualWield=function() return DUAL or false end TooltipUtil={GetDisplayedItem=function() return "x",TIPLINK end} C_Item.GetItemStats=function(l) return IT and IT[l] and IT[l].st end C_Item.IsEquippableItem=function(l) return IT~=nil and IT[l]~=nil end C_Item.EquipItemByName=function(l,s) EQ={l,s} end C_PlayerInfo={CanUseItem=function() return true end} function GetInventoryItemLink(u,s) return WORN and WORN[u] and WORN[u][s] end UnitIsDeadOrGhost=function() return false end UnitExists=function(u) return PARTY and PARTY[u]~=nil or u=="player" end UnitIsUnit=function(a,b) return a==b end CanInspect=function() return true end NotifyInspect=function(u) INSP=u end ClearInspectPlayer=function() INSP=nil end UnitGroupRolesAssigned=function() return "NONE" end Constants.TraitConsts={INSPECT_TRAIT_CONFIG_ID=-1} C_ClassTalents={GetActiveConfigID=function() return 5 end} SPENT={0,0,0} C_Traits={GetConfigInfo=function(c) return c==5 and {treeIDs={9}} or nil end,GetGroupDisplayInfoByTreeID=function() return {{groupID=33,orderIndex=2},{groupID=31,orderIndex=0},{groupID=32,orderIndex=1}} end,GetGroupCurrencyInfo=function(c,ids) local r={} for i,id in ipairs(ids) do r[#r+1]={traitNodeGroupID=id,currencyInfos={{spent=SPENT[id-30]}}} end return r end} CCB=new("Frame","ContainerFrameCombinedBags") CCB.shown=false CCB.UpdateItems=function() end CCB.EnumerateValidItems=function(f) return ipairs(f.btn or {}) end HandyNotes_ForeverBooksCharDB={collected={geomancy=true,rumi=false}} function M_noop() end')
+lua.execute('SLOW=0 CMP=0 VoiceOver={FuzzySearchBestKeys=function() CMP=CMP+1 return {similarity=1} end} VoiceOver.DataModules={HasGossipFor=function(self,d) SLOW=SLOW+1 if d.name=="boum" then error("x") end VoiceOver.FuzzySearchBestKeys() return d.unitGUID=="g1" end}')
+def data(d):
+    for x in ('Data','Names_frFR'): lua.eval('function(s) assert(loadstring(s))() end')(open(R+'../'+d+'/'+x+'.lua',encoding='utf8').read())
+lua.globals().LOADRES=lambda: data('PixelHub_Resources')
+lua.globals().LOADGEAR=lambda: data('PixelHub_Gear')
+lua.execute('TooltipDataProcessor={AddTooltipPostCall=function(_,f) local o=TIPF TIPF=o and function(...) o(...) f(...) end or f end} Enum.TooltipDataType={Item=0} Enum.UIMapType={Zone=3} function HandleModifiedItemClick() end function OpenWorldMap(m) OPENED=m WorldMapFrame.shown=true end C_Item.GetItemIconByID=function() return 1 end C_Map.GetMapChildrenInfo=function() return {{name="Fossoyeuse",mapID=1420}} end')
+lua.execute(r"""
+Enum.AuctionHouseNotification={AuctionSold=4,AuctionWon=2} Enum.AuctionHouseSortOrder={Price=0,Name=1} Enum.ItemCommodityStatus={Item=1,Commodity=2} Enum.AuctionHouseFilter={UsableOnly=2} Enum.AuctionStatus={Active=0,Sold=1}
+ITEM_QUALITY_COLORS={[1]={hex="|cffffffff"}} READY=true COPPER=true AHLOG={} OWN={} LOTSC={} LOTSI={} REP={} BROWSE={}
+local function L(n) return function(...) AHLOG[#AHLOG+1]={n,...} end end
+C_AuctionHouse={IsThrottledMessageSystemReady=function() return READY end,SupportsCopperValues=function() return COPPER end,
+GetNumCommoditySearchResults=function(id) return #(LOTSC[id] or {}) end,GetCommoditySearchResultInfo=function(id,i) return LOTSC[id][i] end,
+GetNumItemSearchResults=function(k) return #(LOTSI[k.itemID] or {}) end,GetItemSearchResultInfo=function(k,i) return LOTSI[k.itemID][i] end,
+MakeItemKey=function(id) return {itemID=id,itemLevel=0,itemSuffix=0,battlePetSpeciesID=0} end,GetItemKeyInfo=function(k) assert(k.itemLevel) return {itemName="Obj"..k.itemID} end,
+GetItemKeyFromItem=function(l) return {itemID=BAG[l.s].id,itemLevel=0} end,GetItemCommodityStatus=function(l) return BAG[l.s].c==4 and 1 or 2 end,IsSellItemValid=function(l,e) assert(e==false) return OPENAH end,
+SendSearchQuery=function(k) AHLOG[#AHLOG+1]={"search",k.itemID} end,SendBrowseQuery=function(q) assert(q.sorts and q.searchString) AHLOG[#AHLOG+1]={"browse",q.searchString} end,GetBrowseResults=function() return BROWSE end,HasFullBrowseResults=function() return true end,
+ReplicateItems=L"replicate",GetNumReplicateItems=function() return #REP end,GetReplicateItemInfo=function(i) local r=REP[i+1] return "Objet"..r[1],1,r[2],1,true,1,"",0,0,r[3],0,nil,nil,nil,nil,0,r[1],true end,
+StartCommoditiesPurchase=L"start",ConfirmCommoditiesPurchase=L"confirm",CancelCommoditiesPurchase=L"cancelbuy",PlaceBid=L"bid",CloseAuctionHouse=function() AHLOG[#AHLOG+1]={"close"} OPENAH=false fire("AUCTION_HOUSE_CLOSED") end,
+GetAvailablePostCount=function(l) local n=0 for _,b in ipairs(BAG) do if b.id==BAG[l.s].id then n=n+b.n end end return n end,PostCommodity=function(l,d,n,p) AHLOG[#AHLOG+1]={"post",BAG[l.s].id,d,n,p} return NEEDC or false end,PostItem=function(l,d,n,b,p) assert(b==nil) AHLOG[#AHLOG+1]={"postitem",BAG[l.s].id,d,n,p} return false end,ConfirmPostCommodity=L"postok",ConfirmPostItem=L"postok",
+CalculateCommodityDeposit=function() return 5 end,CalculateItemDeposit=function() return 5 end,QueryOwnedAuctions=L"owned",GetNumOwnedAuctions=function() return #OWN end,GetOwnedAuctionInfo=function(i) return OWN[i] end,CanCancelAuction=function() return true end,GetCancelCost=function() return 0 end,CancelAuction=L"cancel"}
+ItemLocation={CreateFromBagAndSlot=function(_,b,s) return {b=b,s=s} end} C_Item.DoesItemExist=function(l) return BAG[l.s]~=nil end C_Item.GetItemID=function(l) return BAG[l.s].id end
+C_MerchantFrame.GetItemInfo=function() end C_TradeSkillUI={GetRecipeInfo=function() return {learned=true} end,GetRecipeSchematic=function() return {quantityMin=1} end}
+SuperMarketDB={markets={["R-Horde"]={items={[2589]={obs={1000,50,2000,60},qty=5}}}}} function IsModifiedClick() return false end
+""")
+lua.execute(r"""
+UnitGUID=UnitGUID or function(u) return u=="player" and "Player-1-A" or u=="target" and "Player-1-B" or nil end UnitIsPlayer=UnitIsPlayer or function() return true end
+STAT={} CMPS={} function GetStatistic(id) return STAT[id] or "--" end function GetComparisonStatistic(id) return CMPS[id] or "--" end function GetAchievementInfo(id) return id,"Victoires "..id end C_AchievementInfo={IsValidAchievement=function() return true end}
+function SetAchievementComparisonUnit(u) ASKED=u end function ClearAchievementComparisonUnit() ASKED=nil end function GetInboxInvoiceInfo(i) return INVOICE end
+Enum.DamageMeterSessionType={Overall=0,Current=1} Enum.DamageMeterType={DamageDone=0,HealingDone=2,Interrupts=5,Dispels=6,DamageTaken=7,AvoidableDamageTaken=8,Deaths=9}
+DM={[0]={},[1]={}} DMT={60,20} C_DamageMeter={IsDamageMeterAvailable=function() return true end,GetCombatSessionFromType=function(s,t) return {combatSources=DM[s][t] or {},durationSeconds=DMT[s+1]} end,
+GetCombatSessionSourceFromType=function(s,t,g) return {combatSpells={{spellID=7620,totalAmount=30},{spellID=7620,totalAmount=5},{spellID=9,totalAmount=50}}} end} CV.damageMeterEnabled="1"
+function SRC(n,c,a,me) return {name=n,classFilename=c,totalAmount=a,amountPerSecond=a/10,isLocalPlayer=me or false,sourceGUID="g"..n} end
+""")
+def boot():
+    ns=lua.table()
+    lua.globals().NS=ns
+    for l in open(R+"PixelHub.toc"):
+        l=l.strip().replace("\\","/")
+        if l.endswith(".lua"):
+            f=lua.eval("function(s,n) return assert(loadstring(s,n)) end")(open(R+l).read(),"@"+l); f("PixelHub",ns)
+lua.execute(open(R+'../!PixelHub_Errors/Capture.lua').read())
+lua.execute('HANDLER("Interface/AddOns/Tot/x.lua:3: raté")')
+boot()
+lua.execute(r'''
+function fire(e,...) for _,f in ipairs(frames) do if f.sc.OnEvent and rawget(f,"ev") and f.ev[e] then local ok,er=pcall(f.sc.OnEvent,f,e,...) if not ok then error(er) end end end end
+fire("ADDON_LOADED","x") fire("PLAYER_LOGIN") flush()
+assert(NS.Active("infobar") and not NS.Active("invites"))
+do -- boutons effacés au survol (mUI)
+assert(db1.fadeOut and db1.parent~=Minimap) AL=nil db1.fadeOut:Play() assert(FADE=="stop" and AL==1) AL=nil db1:SetAlpha(0) assert(AL==1) end
+do -- bouton de minicarte
+local b=PixelHubMinimapButton assert(b.name:match("MinimapButton") and not b.name:match("%d$"),"nom attendu par MinimapButtonButton")
+b.cx=80 b.sc.OnClick(b) b.sc.OnClick(b) end
+do -- barre d'infos : largeur stable, vraies longueurs de texte
+local M=getmetatable(frames[1]) local G=M.GetStringWidth M.GetStringWidth=function(s) return 6*#((s.text or ""):gsub("|c%x%x%x%x%x%x%x%x",""):gsub("|r","")) end
+local coin,money,rate,net=C_CurrencyInfo.GetCoinTextureString,GetMoney,GetFramerate,GetNetStats
+C_CurrencyInfo.GetCoinTextureString=function(m) local g,s,c=math.floor(m/10000),math.floor(m/100)%100,m%100 return (g>0 and g.."g " or "")..(s>0 and s.."s " or "")..(c>0 and c.."c" or "") end
+local B for _,f in ipairs(frames) do if f.sc.OnMouseUp and f.sc.OnUpdate and f.w==200 then B=f end end assert(B,"barre")
+local W local function at(m,r,l) GetMoney=function() return m end GetFramerate=function() return r end GetNetStats=function() return 0,0,l,l end W=nil local old=B.SetWidth B.SetWidth=function(s,w) W=w end B.sc.OnUpdate(B,1) B.SetWidth=old return W end
+at(123456,60,20) for _,v in ipairs{{120000,7,5},{990099,144,999},{100000,999,1500},{555555,30,80}} do assert(at(unpack(v))==nil,"la barre a bougé") end
+assert(at(1000000,60,20)) 
+M.GetStringWidth=G C_CurrencyInfo.GetCoinTextureString,GetMoney,GetFramerate,GetNetStats=coin,money,rate,net end
+fire("MERCHANT_SHOW") assert(calls.rep==1 and calls.junk==1) shift=true fire("MERCHANT_SHOW") assert(calls.rep==1) shift=false
+-- minicarte
+assert(db1.parent~=Minimap and other.parent==Minimap and db1.strata=="DIALOG" and custom.parent==db1.parent and anon.parent==db1.parent and pin.parent==Minimap and pin2.parent==Minimap) custom:SetPoint("CENTER") flush() SlashCmdList.PIXELHUB("boutons") NS.SetEnabled(NS.byKey.minimap,false) assert(PixelHubMinimapButton.parent==Minimap) assert(db1.parent==Minimap) NS.SetEnabled(NS.byKey.minimap,true) assert(PixelHubMinimapButton.parent==db1.parent and db1.parent~=Minimap,"le tiroir doit le ranger")
+-- pages + options
+SlashCmdList.PIXELHUB("") assert(PixelHubFrame:IsShown())
+for _,m in ipairs(NS.modules) do NS.Select(m) end
+for _,f in ipairs(frames) do if f.w==400 and f.sc.OnClick then f.sc.OnClick(f) f.sc.OnClick(f) n400=(n400 or 0)+1 end end
+assert(n400>=15,n400) -- fenetres
+local h=MerchantFrame.TitleContainer h.sc.OnDragStart(h) h.sc.OnDragStop(h) assert(PixelHubDB.windows.MerchantFrame)
+MerchantFrame:SetPoint("LEFT") assert(#MerchantFrame.pts==1 and MerchantFrame.pts[1][4]==12)
+combat=true MerchantFrame:ClearAllPoints() MerchantFrame:SetPoint("LEFT") assert(MerchantFrame.pts[1][1]=="LEFT") combat=false
+-- duels
+do local n,hid=0 CancelDuel=function() n=n+1 end local H=StaticPopup_Hide StaticPopup_Hide=function(w) hid=w end
+fire("DUEL_REQUESTED","Bob") flush() assert(n==0) NS.SetEnabled(NS.byKey.invites,true)
+fire("DUEL_REQUESTED","Bob") flush() assert(n==1 and hid=="DUEL_REQUESTED")
+fire("DUEL_TO_THE_DEATH_REQUESTED",secret) flush() assert(n==2 and hid=="DUEL_TO_THE_DEATH_REQUESTED")
+PixelHubDB.modules.invites.duel=false fire("DUEL_REQUESTED","Bob") flush() assert(n==2) PixelHubDB.modules.invites.duel=true StaticPopup_Hide=H end
+-- invitations
+local function inv(n,g,role) fire("PARTY_INVITE_REQUEST",n,role,false,false,true,false,false,g) flush() end
+NS.SetEnabled(NS.byKey.invites,true) inv("Bob","ami") inv("Bob","guilde") inv("Bob",secret) inv("Bob","x",true) assert(not calls.dec) PixelHubDB.modules.invites.group=false inv("Zoe","x") assert(not calls.dec) PixelHubDB.modules.invites.group=true
+fire("CHAT_MSG_WHISPER_INFORM","yo","Zed-Royaume") inv("Zed","x") assert(not calls.dec) inv("Bob","x") assert(calls.dec==1)
+fire("TIME_PLAYED_MSG",999,-0+7260) fire("PLAYER_LEVEL_UP",13,12,0,1,0,2,0,0,0,0) flush() assert(not calls.shot) local T for _,f in ipairs(frames) do if f.sparks then T=f end end assert(T.shown and T.strata=="FULLSCREEN_DIALOG" and T.spells[2].spell==6 and not T.spells[3].spell)
+for i=1,40 do T.sc.OnUpdate(T,.1) end print(T.title.text,T.lines[1].label.text,T.lines[1].value.text,T.lines[2].value.text,T.footer.text) assert(not T.lines[3].shown)
+MOUSE=true for i=1,200 do T.sc.OnUpdate(T,.1) end assert(T.shown) MOUSE=false for i=1,20 do if T.shown then T.sc.OnUpdate(T,.1) end end assert(not T.shown)
+combat=true fire("PLAYER_LEVEL_UP",14,10,0,1,0,2,0,0,0,secret) flush() assert(not T.shown) combat=false fire("PLAYER_REGEN_ENABLED") assert(T.shown and T.spells[1].spell==2)
+local function txt() return T.spellTitle.text,T.hint.text end print(txt())
+fire("TRAINER_SHOW") flush() assert(FILT.unavailable==false and PixelHubDB.trainer.HUNTER[902].cost==300 and not PixelHubDB.trainer.HUNTER[904])
+fire("PLAYER_LEVEL_UP",16,10,0,1,0,2,0,0,0,0) flush() print(txt()) assert(T.spells[2].spell==903 and not T.spells[3].spell)
+fire("PLAYER_LEVEL_UP",15,10,0,1,0,2,0,0,0,0) flush() print(txt())
+T:Hide() math.randomseed(3) for _,f in ipairs(frames) do if f.w==150 and f.sc.OnClick then f.sc.OnClick(f) if T.shown then break end SlashCmdList.PIXELHUB("") end end assert(T.shown) for i=1,150 do if T.shown then T.sc.OnUpdate(T,.1) end if i==50 then print("APERCU",T.lines[5].value.text,T.lines[7].value.text,T.footer.text) end end assert(not T.shown)
+-- spoken
+do local D=VoiceOver.DataModules assert(D:HasGossipFor({unitGUID="g1"})==true and D:HasGossipFor({unitGUID="g1"})==true and D:HasGossipFor({unitGUID="g2"})==false and D:HasGossipFor({unitGUID="g2"})==false) assert(SLOW==2 and CMP==0)
+assert(VoiceOver.FuzzySearchBestKeys().similarity==1 and CMP==1) assert(not pcall(D.HasGossipFor,D,{name="boum"})) assert(VoiceOver.FuzzySearchBestKeys()) PixelHubDB.modules.diagnostic.spoken=false D:HasGossipFor({unitGUID="g1"}) assert(SLOW==4 and CMP==3) PixelHubDB.modules.diagnostic.spoken=true end
+-- courrier
+assert(not PixelHubDB.mail.alts.Arthus and PixelHubDB.mail.alts["Arthus Pixeltest"] and PixelHubDB.mail.favorites["Arthus Pixeltest"] and not PixelHubDB.mail.favorites.Arthus) PixelHubDB.mail.favorites={}
+PixelHubDB.mail.alts.Bank={class="HUNTER",realm="R",faction="Horde"} PixelHubDB.mail.alts.Autre={class="HUNTER",realm="Z",faction="Horde"}
+fire("MAIL_SHOW") local P for _,f in ipairs(frames) do if f.parent==MailFrame and f.sc.OnUpdate then P=f end end assert(P.shown)
+local bt for _,f in ipairs(frames) do if f.parent==P and f.sc.OnClick then bt=bt or f end end bt.sc.OnClick(bt) for i=1,100 do P.sc.OnUpdate(P,.2) end flush()
+assert(#BOX==2 and WALLET==620 and BOX[1].c==500 and BOX[2].it[1]==99)
+local names={} for _,f in ipairs(frames) do if f.entry and f.shown then names[#names+1]=f.entry.header or f.entry.name end end print("LISTE",table.concat(names,",")) assert(table.concat(names,",")=="Mes rerolls,Bank")
+SendMail("Ami") fire("MAIL_SEND_SUCCESS") for _,f in ipairs(frames) do if f.entry and f.entry.name=="Ami" then f.sc.OnClick(f,"RightButton") break end end
+names={} for _,f in ipairs(frames) do if f.entry and f.shown then names[#names+1]=f.entry.header or f.entry.name end end print("LISTE",table.concat(names,",")) assert(table.concat(names,",")=="Favoris,Ami,Mes rerolls,Bank")
+for _,f in ipairs(frames) do if f.entry and f.entry.name=="Bank" then f.sc.OnClick(f,"LeftButton") break end end assert(SendMailNameEditBox.text=="Bank")
+SendMailFrame:Hide() SendMailFrame:Show() fire("BAG_UPDATE_DELAYED") local K={} for _,f in ipairs(frames) do if rawget(f,"group") and f.shown then K[#K+1]=f end end
+assert(#K==3 and K[1].group.label=="sous5" and K[1].group.count==25 and K[2].group.count==4 and K[3].group.label=="classe0")
+K[1].sc.OnClick(K[1],"LeftButton") assert(ATT[1].id==1 and ATT[2].id==2 and ATT[3].id==7) fire("MAIL_SEND_INFO_UPDATE") assert(K[1].group.count==1)
+K[1].sc.OnClick(K[1],"RightButton") assert(not ATT[1]) for _,f in ipairs(frames) do if f.ty=="EditBox" then f.text=" Selwyne Modele " f.sc.OnEnterPressed(f) end end assert(PixelHubDB.mail.favorites["Selwyne Modele"])
+-- chemin
+local W,MI,DR for _,f in ipairs(frames) do if rawget(f,"beads") then if f.parent==Minimap then MI=f else W=f end end end
+for _,f in ipairs(frames) do if f.sc.OnUpdate and f.parent==nil and f.shown and not rawget(f,"beads") then DR=DR or f end end
+local function draw() for _,f in ipairs(frames) do if f.sc.OnUpdate and f.parent==nil and f.shown and not f.name then f.sc.OnUpdate(f,.06) end end end
+draw() assert(W.used==0 and MI.used==0)
+TQ=7 fire("SUPER_TRACKING_CHANGED") flush() draw() print("droite",W.used,MI.used) assert(W.used>=11 and W.used<=12 and MI.used>=4 and MI.used<=6)
+local cb PixelHubTerrain={Has=function(c) return c==0 end,Walk=function(c,ax,ay,bx,by,roads,f) assert(c==0 and roads and math.abs(ax-380)<1 and math.abs(by-400)<1) cb=f return function() end end}
+TICK[1]() cb({{x=380,y=549},{x=200,y=549},{x=200,y=400},{x=380,y=400}}) draw() print("trajet",W.used,MI.used) for _,f in ipairs(frames) do if type(f.text)=="string" and f.text:find(" m|r") then print("HUD",f.text) end end assert(W.used>=38 and W.used<=41)
+PX=.595 TICK[1]() draw() assert(W.used==0) PX=.5 cb=nil GetTimeV=1 GetTime=function() return 200 end TICK[1]() assert(cb) cb(nil,"unreachable") PX=nil
+-- trajet introuvable : de moins en moins d'essais, et tout de suite si on a bougé
+do local g,now,n=GetTime,1000,0 GetTime=function() return now end local T=PixelHubTerrain PixelHubTerrain={Has=function() return true end,Walk=function(c,ax,ay,bx,by,r,f) n=n+1 f(nil,"unreachable") return function() end end} NS.byKey.path.Changed() for i=1,300 do now=now+1 TICK[1]() end assert(n>=6 and n<=11,n) local before=n PX=.9 TICK[1]() assert(n==before+1,"reprise") PX=nil PixelHubTerrain=T GetTime=g NS.byKey.path.Changed() end
+TQ=99 TICK[1]() draw() assert(W.used==0) TQ=0 TICK[1]() NS.SetEnabled(NS.byKey.path,false) NS.SetEnabled(NS.byKey.path,true)
+-- journal d'erreurs
+do local D=PixelHubErrorsDB assert(NS.Active("errors") and #D.errors==1 and D.errors[1].addon=="Tot" and BLIZZ==1) HANDLER("Interface/AddOns/Blizzard_Y/z.lua:9: attempt (execution tainted by 'OpenMap')") HANDLER("boum") HANDLER("boum") flush()
+assert(#D.errors==3 and D.errors[2].addon=="OpenMap" and D.errors[3].addon=="Fautif" and D.errors[3].count==2 and BLIZZ==4) HANDLER(secret) assert(#D.errors==3) local hid local H=StaticPopup_Hide StaticPopup_Hide=function(w) hid=w end fire("ADDON_ACTION_FORBIDDEN","Vilain","Truc()") flush() StaticPopup_Hide=H assert(D.errors[4].addon=="Vilain" and hid=="ADDON_ACTION_FORBIDDEN")
+SlashCmdList.PIXELHUB("erreurs") local P for _,f in ipairs(frames) do if rawget(f,"scope") then P=f end end local r=P.rows assert(r[1].shown and r[1].addon.text=="Vilain" and r[4].message.text=="x.lua:3: raté" and not r[5].shown,r[4].message.text) r[2].sc.OnClick(r[2]) assert(PixelHubErrorReader.shown and PixelHubErrorReader.box.text:find("boum") and PixelHubErrorReader.box.text:find("Fautif"))
+D.session=D.session+1 P.Refresh() assert(not r[1].shown) P.scope.sc.OnClick(P.scope) assert(r[4].shown) HANDLER("boum") assert(D.errors[4].message=="boum" and D.errors[4].count==1) NS.SetEnabled(NS.byKey.errors,false) HANDLER("rien") assert(#D.errors==4 and BLIZZ==7) NS.SetEnabled(NS.byKey.errors,true) end
+-- tableau de bord
+do NS.ShowModule("vendor") local T={} for _,f in ipairs(frames) do if rawget(f,"switch") and rawget(f,"status") then T[#T+1]=f end end assert(#T==24,#T)
+local function tab(n) for _,f in ipairs(frames) do if rawget(f,"count") and rawget(f,"glow") and f.name.text==n then f.sc.OnClick(f) return f end end error(n) end local function names() local r={} for _,t in ipairs(T) do if t.shown and t.module then r[#r+1]=t.module.key end end return table.concat(r,",") end
+assert(tab("Tous les modules").count.text==#NS.modules) assert(#NS.modules==21) assert(tab("Affichage").count.text==4 and names()=="infobar,minimap,windows,graphics",names().."/"..tostring(tab("Affichage").count.text))
+local box for _,f in ipairs(frames) do if rawget(f,"search") then box=f.search end end box:SetText("PÊCHÉ") box.sc.OnTextChanged(box) assert(names()=="fishing",names()) box:SetText("zzz") box.sc.OnTextChanged(box) assert(names()=="") box:SetText("") box.sc.OnTextChanged(box)
+local t=T[1] t.switch.sc.OnClick(t.switch) assert(not NS.Active("infobar") and t.status.text=="Coupé") t.switch.sc.OnClick(t.switch) assert(NS.Active("infobar") and t.status.text=="Actif") t.sc.OnClick(t) assert(names()=="infobar,minimap,windows,graphics") 
+for i=1,9 do NS.NewModule({key="x"..i,name="X"..i,desc="",icon="a",group="Neuf"}) PixelHubDB.modules["x"..i]={} end tab("Tous les modules") local G=t.parent G.sc.OnMouseWheel(G,-1) assert(T[1].module.key==NS.modules[7].key) G.sc.OnMouseWheel(G,-50) assert(T[1].module==NS.modules[7]) G.sc.OnMouseWheel(G,50) assert(T[1].module==NS.modules[1]) for i=1,9 do NS.modules[#NS.modules]=nil NS.byKey["x"..i]=nil end
+SlashCmdList.PIXELHUB("about") do local seen={} for _,f in ipairs(frames) do if type(f.text)=="string" then seen[f.text]=true end end assert(seen["Créé par Vieuxpixels"] and seen[NS.Date("2026-12-22")] and seen["Polestar  -  Fitz"]) assert(NS.Date("2026-12-22")==(NS.french and "22/12/2026" or "2026-12-22")) end tab("À propos") tab("Tous les modules") tab("Apparence") do local R=0 ReloadUI=function() R=R+1 end local function lang(t) for _,f in ipairs(frames) do if f.text==t and f.parent and rawget(f.parent,"Label") then f.parent.sc.OnClick(f.parent) end end end lang("English") assert(R==1 and PixelHubDB.language=="en") lang("English") assert(R==1) lang("Français") assert(R==2 and PixelHubDB.language=="fr") PixelHubDB.language=nil end NS.SetTheme("gold") local fs=NS.Text(UIParent,12) fs:SetText("|cffffd15cA|r") assert(fs.text=="|cffffd15bA|r" or fs.text:find("^|cffffd1")) NS.SetTheme("orange") assert(PixelHubDB.theme=="orange" and NS.C.gold[2]==.56 and fs.text=="|cffff8e28A|r",fs.text) NS.SetTheme("class") assert(NS.C.gold[1]==.6) NS.SetTheme("faction") assert(NS.C.gold[2]==.47) local uf=UnitFactionGroup UnitFactionGroup=function() return "Alliance" end NS.SetTheme("faction") assert(NS.C.gold[3]==1) UnitFactionGroup=uf assert(NS.Camp()=="Horde" and not NS.Alliance()) SlashCmdList.PIXELHUB("look alliance") assert(PixelHubDB.look=="Alliance") PixelHubDB.look=nil NS.SetTheme("gold") assert(NS.C.gold[2]==.82) tab("Tous les modules") end
+-- quêtes inédites
+do assert(NS.Active("newquests")) C_QuestLog.GetNumQuestLogEntries=function() return 3 end C_QuestLog.GetInfo=function(i) return ({{title="Zone",isHeader=true,questID=0},{title="Vieille",questID=100},{title="Neuve",questID=90001}})[i] end
+local b1,b2=new("Button"),new("Button") b1.Text,b2.Text=new("FS"),new("FS") b1.questID,b2.questID=100,90001 QuestScrollFrame={titleFramePool={EnumerateActive=function() return pairs({[b1]=1,[b2]=1}) end}}
+local function star(p) for _,f in ipairs(frames) do if f.parent==p and f.shown and f.w==13 then return true end end return false end QuestLogQuests_Update() assert(star(b2) and not star(b1))
+local k=new("Frame") k.HeaderText=new("FS") QuestObjectiveTracker.usedBlocks={T={[90001]=k}} QuestObjectiveTracker:EndLayout() flush() assert(star(k)) QuestFrameDetailPanel=new("Frame") QuestFrameDetailPanel.Bg=new("Tex") function GetQuestID() return 90001 end fire("QUEST_DETAIL")
+local a for _,f in ipairs(frames) do if f.parent==QuestFrameDetailPanel then a=f end end assert(a.shown) function GetQuestID() return 5 end fire("QUEST_DETAIL") assert(not a.shown) function GetQuestID() return 41 end fire("QUEST_DETAIL") assert(a.shown) NS.SetEnabled(NS.byKey.newquests,false) assert(not star(b2) and not star(k) and not a.shown) NS.SetEnabled(NS.byKey.newquests,true) assert(star(b2))
+NS.ShowModule("newquests") local ok for _,f in ipairs(frames) do if type(f.text)=="string" and f.text:find("1 inédite sur 2") then ok=true end end assert(ok) end
+-- graphismes
+do local V=PixelHubDB.graphics.values assert(V.farclip=="7000" and V.volumeFog=="1" and V.waterDetail=="2" and V.Gamma==nil,"reprise de Panorama")
+for k,v in pairs{farclip="1300",waterDetail="3",volumeFog="0",gxMultisample="4",Gamma="1",ResampleSharpness="0.2",shadowTextureSize="2048",test_cameraOverShoulder="0",CameraKeepCharacterCentered="1",Contrast="50",shadowLevel="1",SSAO="3"} do CV[k]=v end
+NS.SetEnabled(NS.byKey.graphics,false) NS.SetEnabled(NS.byKey.graphics,true) flush() assert(CV.farclip=="7000" and CV.waterDetail=="2" and CV.volumeFog=="1")
+SlashCmdList.PIXELHUB("image") local G=PixelHubGraphicsFrame assert(G.shown) local function row(c) for _,r in ipairs(G.rows) do if r.shown and r.item and r.item.cvar==c then return r end end end
+local r=row("farclip") assert(r and r.value.text=="7000" and row("gxMultisample").value.text=="4x" and row("ResampleSharpness").value.text=="90 %")
+local function slide(r,part) local s=r.slider s.GetLeft=function() return 0 end s.GetEffectiveScale=function() return 1 end local W=620-150-52-30 CX=5+part*(W-10) s.sc.OnMouseDown(s) s.sc.OnUpdate(s) local mid=CV[r.item.cvar] s.sc.OnMouseUp(s) return mid end
+assert(slide(r,0)=="7000" and CV.farclip=="185" and V.farclip=="185") slide(row("ResampleSharpness"),1) assert(tonumber(CV.ResampleSharpness)==0) assert(slide(row("Contrast"),.7)=="70") slide(row("gxMultisample"),1) assert(CV.gxMultisample=="8" and G.restart.shown) ConsoleExec=function(c) GX=c=="gxRestart" end G.restart.sc.OnClick(G.restart) assert(GX and not G.restart.shown)
+combat=true slide(row("Contrast"),.2) assert(CV.Contrast=="70" and V.Contrast=="20") combat=false fire("PLAYER_REGEN_ENABLED") assert(CV.Contrast=="20")
+G.tabs[7].sc.OnClick(G.tabs[7]) slide(row("test_cameraOverShoulder"),.75) assert(CV.test_cameraOverShoulder=="2" and CV.CameraKeepCharacterCentered=="0",CV.test_cameraOverShoulder) local x=row("test_cameraOverShoulder").back C_CVar.GetCVarDefault=function() return "0" end x.sc.OnClick(x) assert(CV.CameraKeepCharacterCentered=="1" and V.test_cameraOverShoulder==nil)
+G.tabs[4].sc.OnClick(G.tabs[4]) local f=row("volumeFog").switch f.sc.OnClick(f) assert(CV.volumeFog=="0" and V.volumeFog=="0") f.sc.OnClick(f) assert(CV.volumeFog=="1")
+for _,b in ipairs(frames) do if b.parent==G and b.w==90 and b.sc.OnClick then b.sc.OnClick(b) end end assert(CV.farclip=="7000" and CV.waterDetail=="2" and CV.shadowLevel=="2") for _,b in ipairs(frames) do if b.parent==G and b.w==110 then b.sc.OnClick(b) end end assert(CV.shadowLevel=="1" and V.shadowLevel==nil and CV.Contrast=="50" and V.farclip=="7000")
+for i=1,#G.tabs do G.tabs[i].sc.OnClick(G.tabs[i]) G.sc.OnMouseWheel(G,-3) end G.sc.OnUpdate(G,1) assert(G.fps.text=="60 FPS") SlashCmdList.PIXELHUB("image") assert(not G.shown) C_CVar.GetCVarDefault=function() return "2" end end
+-- mode Édition
+do local B,O for _,f in ipairs(frames) do if rawget(f,"system") and f.system.GetSystemName():find("Barre") then O=f B=f.parent end end assert(O and not O.shown) EVR["EditMode.Enter"]() assert(NS.editing and O.shown and not O.sel)
+UIParent.w=1000 local u=UIParent UIParent.GetHeight=function() return 800 end B.rc={300,300,200,28} O.sc.OnMouseDown(O) assert(O.sel) EditModeManagerFrame:SelectSystem() assert(not O.sel)
+local V=new("Frame","Voisin",UIParent) V.GetScaledSelectionSides=function() return 600,700,400,450 end EditModeMagnetismManager.magneticFrames[V]=true
+local function drag(x,y) CX,CY=310,310 O.sc.OnDragStart(O) CX,CY=310+x-300,310+y-300 O.sc.OnUpdate(O) local l,b=O.l,O.b O.sc.OnDragStop(O) assert(not O.sc.OnUpdate) return l,b end
+EditModeManagerFrame.snapEnabled=false local l,b=drag(396,455) assert(l==396 and b==455)
+EditModeManagerFrame.snapEnabled=true l,b=drag(405,447) assert(l==400 and b==450,"collé au voisin") l,b=drag(5,3) assert(l==0 and b==0) local p=PixelHubDB.positions.infobar assert(p[1]=="BOTTOMLEFT" and p[3]==0)
+l,b=drag(5,204) assert(b==204) EditModeMagnetismManager.magneticGridLines={vertical={a=520},horizontal={a=200}} l,b=drag(515,204) assert(l==520 and b==200,"grille") l,b=drag(5000,5000) assert(l==800 and b==772) p=PixelHubDB.positions.infobar assert(p[1]=="TOPRIGHT" and p[3]==0 and p[4]==0)
+l,b=drag(397,600) p=PixelHubDB.positions.infobar assert(l==400 and p[1]=="TOP" and p[3]==0 and p[4]==-172) local H for _,f in ipairs(frames) do if rawget(f,"arrow") then H=f end end draw() assert(H.shown and H.title.text=="Ta destination") EVR["EditMode.Exit"]() draw() assert(not H.shown and not O.shown) UIParent.GetHeight=nil UIParent.w=nil end
+-- points de passage
+do PixelHubTerrain={Has=function() return false end} local W for _,f in ipairs(frames) do if rawget(f,"beads") and f.parent~=Minimap then W=f end end
+C_Map.GetMapInfo=function() return {name="Zone"} end C_Map.GetMapInfoAtPosition=function() end
+local said={} local P0=print print=function(...) said[#said+1]=table.concat({...}," ") end
+assert(CLICK,"clic de carte non branché") assert(CLICK(WorldMapFrame,"RightButton",.6,.62)==false) shift=true assert(CLICK(WorldMapFrame,"LeftButton",.6,.62)==false)
+assert(CLICK(WorldMapFrame,"RightButton",.6,.62)==true) CLICK(WorldMapFrame,"RightButton",.8,.3) local L=PixelHubDB.points["Arthus Pixeltest"] assert(#L==2 and math.abs(L[1].wx-380)<.01 and L[1].title=="Zone 60.0, 62.0")
+draw() assert(W.used>=11) local nm=0 for _,f in ipairs(frames) do if rawget(f,"number") and f.shown then nm=nm+1 end end assert(nm==2)
+TQ=8 TICK[1]() draw() assert(W.used>=11,"le point passe avant la quête") PX=.595 draw() assert(#L==1,"arrivée") draw() assert(#L==1) PX=nil
+CLICK(WorldMapFrame,"RightButton",.8,.29) assert(#L==0,"un second clic enlève le point") shift=false
+SlashCmdList.PIXELHUB("point 45,2 61,8 Forge du Coin") assert(#L==1 and L[1].title=="Forge du Coin" and math.abs(L[1].wy-548)<.01) SlashCmdList.PIXELHUB("point 45.2, 61.8") assert(#L==2) SlashCmdList.PIXELHUB("point 45,61") assert(#L==3 and math.abs(L[3].wy-550)<.01)
+SlashCmdList.PIXELHUB("point bla") assert(#L==3) SlashCmdList.PIXELHUBWAY("#2 10 20 Loin") assert(L[4].continent==9) SlashCmdList.PIXELHUB("point stop") assert(#L==0) TQ=0 TICK[1]() print=P0 end
+-- sorts
+do SPN={[1]={"Eclair","Rang 1"},[2]={"Eclair","Rang 2"},[3]={"Eclair","Rang 3"},[901]={"Trait","Rang 1"},[902]={"Trait","Rang 2"},[903]={"Trait","Rang 3"}}
+BOOK={{spellID=1,name="Eclair",itemType=1},{spellID=2,name="Eclair",itemType=1}} BAR={[3]=2,[7]=1,[200]=2} local old={C_SpellBook.GetSpellBookSkillLineInfo,C_SpellBook.GetSpellBookItemInfo}
+C_SpellBook.GetSpellBookSkillLineInfo=function() return {itemIndexOffset=0,numSpellBookItems=#BOOK} end C_SpellBook.GetSpellBookItemInfo=function(s) return BOOK[s] end C_SpellBook.IsSpellKnownOrInSpellBook=function(id) return id==901 end
+function GetActionInfo(s) assert(s<=250) if BAR[s] then return "spell",BAR[s] end end local HELD C_SpellBook.PickupSpellBookItem=function(s) HELD=BOOK[s].spellID end local gc=GetCursorInfo GetCursorInfo=function() return HELD and "spell" end local cc=ClearCursor ClearCursor=function() HELD=nil end function PlaceAction(s) BAR[s]=HELD end
+fire("SPELLS_CHANGED") flush() assert(BAR[3]==2) combat=true BOOK[3]={spellID=3,name="Eclair",itemType=1} fire("LEARNED_SPELL_IN_SKILL_LINE") fire("SPELLS_CHANGED") flush() assert(BAR[3]==2) combat=false fire("PLAYER_REGEN_ENABLED") flush()
+assert(BAR[3]==3 and BAR[200]==3 and BAR[7]==1,"rang bas gardé exprès") NS.ShowModule("spells") local rows={} for _,f in ipairs(frames) do if rawget(f,"icons") and f.shown then rows[#rows+1]=f.label.text..f.cost.text end end print("SORTS",table.concat(rows," | ")) assert(#rows==1 and rows[1]=="Niveau 16500c")
+for _,f in ipairs(frames) do if f.w==230 and f.sc.OnClick then f.sc.OnClick(f) end end assert(BAR[7]==3) GetCursorInfo=gc ClearCursor=cc C_SpellBook.GetSpellBookSkillLineInfo,C_SpellBook.GetSpellBookItemInfo=old[1],old[2] end
+-- pêche
+do assert(NS.Active("fishing")) local set=PixelHubDB.modules.fishing assert(set.key=="PAGEDOWN" and set.lure==false and set.boost==true and PixelHubDB.fishing.bites==775 and PixelHubDB.fishing.zones.Fossoyeuse.caught==9,"reprise de Forever Angler")
+local GI,GF=C_Item.GetItemInfoInstant,C_Container.GetContainerItemID C_Item.GetItemInfoInstant=function(id) if id==6256 then return id,"","","INVTYPE_2HWEAPON",7,2,20 elseif id==900 then return id,"","","INVTYPE_HAND",7,4,1 end return id,"","","",7,15,0 end
+C_Item.GetItemInfo=function(id) return "Objet"..id,nil,1,1,nil,nil,nil,nil,nil,nil,7 end local LU=0 C_Item.GetItemCount=function(id) return id==6529 and LU or 0 end local ENCH={} C_Item.GetWeaponEnchantInfo=function() return ENCH end
+local slots=C_Container.GetContainerNumSlots C_Container.GetContainerNumSlots=function(b) return b==0 and 3 or 0 end C_Container.GetContainerItemID=function(b,s) return ({6256,900,50})[s] end
+C_TooltipInfo.GetBagItem=function(b,s) return {lines={{leftText="Requiert Pêche (50)"},{leftText=s==2 and "Équipé : Pêche augmentée de 5." or "Utilise : Pêche 99"}}} end C_TooltipInfo.GetInventoryItem=function() return {lines={}} end
+C_Item.EquipItemByName=function(id,s) INV[s]=id if id==6256 then INV[17]=nil end end ITEM_SPELL_TRIGGER_ONUSE="Utilise :" ITEM_MIN_SKILL="Requiert %s (%d)"
+fire("PLAYER_EQUIPMENT_CHANGED",16) flush() assert(BOUND==nil and CV.Sound_MusicVolume=="0.1") INV[10]=33
+SlashCmdList.PIXELHUB("peche") assert(INV[16]==6256) fire("PLAYER_EQUIPMENT_CHANGED",16) flush() flush() assert(BOUND=="PAGEDOWN:PixelHubFishingCast" and CV.Sound_MusicVolume=="0" and CV.SoftTargetInteract=="3" and INV[10]==900)
+SPN[7620]={"Pêche",""} local T0=GetTime local now=1000 GetTime=function() return now end fire("UNIT_SPELLCAST_CHANNEL_START","player","g",7620) assert(BOUND=="PAGEDOWN:INTERACTTARGET") now=1012 fire("UNIT_SPELLCAST_CHANNEL_STOP","player","g",7620) assert(BOUND=="PAGEDOWN:INTERACTTARGET")
+local took=0 function IsFishingLoot() return true end function GetNumLootItems() return 1 end function GetLootSlotLink() return "|Hitem:6291:0|h" end function GetLootSlotInfo() return 1,"x",2 end function LootSlot() took=took+1 end fire("LOOT_READY") fire("LOOT_READY") flush() assert(took==1 and BOUND=="PAGEDOWN:PixelHubFishingCast")
+local Z=PixelHubDB.fishing.zones.Fossoyeuse assert(Z.caught==10 and Z.fish[6291]==2 and PixelHubDB.fishing.bites==776 and Z.wait==32) fire("LOOT_CLOSED") fire("UNIT_SPELLCAST_CHANNEL_START","player","g",7620) fire("UI_ERROR_MESSAGE",1,"Perdu !") assert(Z.escaped==1) fire("UNIT_SPELLCAST_CHANNEL_STOP","player","g",7620) flush()
+set.lure=true LU=3 fire("BAG_UPDATE_DELAYED") flush() assert(BOUND=="PAGEDOWN:PixelHubFishingLure" and PixelHubFishingLure.at.macrotext=="/use item:6529\n/use 16") ENCH={{hasEnchant=true,timeLeft=600000}} fire("BAG_UPDATE_DELAYED") flush() assert(BOUND=="PAGEDOWN:PixelHubFishingCast")
+local W for _,f in ipairs(frames) do if rawget(f,"toggles") then W=f end end assert(W.shown) W.sc.OnUpdate(W,1) print("PECHE",W.skill.text,W.stats[1].text,W.stats[2].text,W.stats[3].text,W.value.text,W.here.text,W.bites.text,W.lureTime.text,W.line.text.text)
+W.lure.sc.OnClick(W.lure,"RightButton",false) W.toggles[1].sc.OnClick(W.toggles[1]) assert(CV.Sound_MusicVolume=="0.1" and CV.SoftTargetInteract=="3") W.toggles[1].sc.OnClick(W.toggles[1]) assert(CV.Sound_MusicVolume=="0")
+W.key.sc.OnClick(W.key) for _,f in ipairs(frames) do if f.sc.OnKeyDown then f.sc.OnKeyDown(f,"LSHIFT") f.sc.OnKeyDown(f,"G") end end assert(BOUND=="G:PixelHubFishingCast")
+fire("PLAYER_REGEN_DISABLED") combat=true assert(BOUND==nil and INV[16]==2493) fire("PLAYER_EQUIPMENT_CHANGED",16) flush() flush() assert(INV[17]==77 and CV.Sound_MusicVolume=="0") combat=false fire("PLAYER_REGEN_ENABLED") flush()
+assert(CV.Sound_MusicVolume=="0.1" and CV.Sound_SFXVolume=="0.3" and CV.SoftTargetInteract=="1" and INV[10]==33 and not W.shown and next(PixelHubDB.fishing.cvars)==nil)
+GetTime=T0 C_Item.GetItemInfoInstant=GI C_Container.GetContainerItemID=GF C_Container.GetContainerNumSlots=slots end
+-- ressources
+WorldMapFrame.SetMapID=function(_,m) OPENED=m end
+do assert(NS.Active("resources") and not PixelHubResources,"chargé à la demande") local names={[1411]="Durotar",[1413]="Tarides",[1420]="Tirisfal",[1]="Ici"} local gi,gb=C_Map.GetMapInfo,C_Map.GetBestMapForUnit
+C_Map.GetMapInfo=function(m) return {name=names[m] or "Carte"..m} end C_Map.GetBestMapForUnit=function() return 1411 end
+local gw=C_Map.GetWorldPosFromMapPos C_Map.GetWorldPosFromMapPos=function(m,v) if m==1411 or m==1 then return gw(1,v) end return m,CreateVector2D(0-v.y*1000,0-v.x*1000) end local gm=C_Map.GetMapPosFromWorldPos C_Map.GetMapPosFromWorldPos=function(c,v,m) if c==0 then return gm(c,v,m) end end
+local gii=C_Item.GetItemInfoInstant C_Item.GetItemInfoInstant=function(id) return id,"","","",1,(id==6 or id==5) and 4 or 7,1 end HandleModifiedItemClick("|Hitem:783:0|h") assert(not PixelHubResourcesFrame) local ctrl,B=IsControlKeyDown,"RightButton" GetMouseButtonClicked=function() return B end IsControlKeyDown=function() return true end HandleModifiedItemClick("|Hitem:783:0|h") assert(not PixelHubResourcesFrame,"clic droit = GearMatic") B="LeftButton" HandleModifiedItemClick("|Hitem:5:0|h") assert(not PixelHubResourcesFrame,"un équipement garde son essayage")
+HandleModifiedItemClick("|Hitem:783:0|h") local F=PixelHubResourcesFrame assert(F.shown and F.title.text=="Peau légère" and PixelHubDB.resources.tracked==783)
+local function dump(t) print("RES",t,F.sub.text) for _,r in ipairs(F.rows) do if r.shown then print("-",r.name.text,"/",r.info.text,"/",r.value.text) end end end dump("783")
+SlashCmdList.PIXELHUB("trouver cuir lég") F.search.sc.OnTextChanged(F.search) dump("recherche") assert(F.rows[1].name.text=="Cuir léger") F.rows[1].sc.OnClick(F.rows[1]) assert(F.title.text=="Cuir léger") F.search.sc.OnTextChanged(F.search) dump("zone")
+F.tabs.world.sc.OnClick(F.tabs.world) dump("monde") F.sc.OnMouseWheel(F,-3) F.rows[2].sc.OnClick(F.rows[2]) dump("autre zone") F.tabs.zone.sc.OnClick(F.tabs.zone) assert(F.sub.text=="Durotar")
+draw() draw() local dots=0 for _,f in ipairs(frames) do if rawget(f,"dots") then for _,d in ipairs(f.dots) do if d.shown then dots=dots+1 end end end end print("POINTS",dots) assert(dots>50)
+SlashCmdList.PIXELHUB("point stop") F.rows[1].sc.OnClick(F.rows[1]) local L=PixelHubDB.points["Arthus Pixeltest"] assert(#L==1 and L[1].title==F.rows[1].name.text) SlashCmdList.PIXELHUB("point stop")
+WorldMapFrame.shown=false F.map.sc.OnClick(F.map) assert(OPENED==1411)
+for _,id in ipairs({2589,3371,2770,2840,4238,5083,6291,6358,6522,10940,11083,6308}) do HandleModifiedItemClick("|Hitem:"..id..":0|h") F.sc.OnShow(F) dump(id) end assert(F.title.text=="Poisson-chat moustachu cru")
+HandleModifiedItemClick("|Hitem:4238:0|h") F.sc.OnShow(F) assert(F.tabs.craft and F.sub.text=="Fabrication") F.rows[2].sc.OnClick(F.rows[2]) assert(F.back.shown) dump("composant") F.back.sc.OnClick(F.back) assert(F.title.text=="Sac en lin" and not F.back.shown)
+for id in pairs(PixelHubResources.items) do HandleModifiedItemClick("|Hitem:"..id..":0|h") F.tabs.craft.sc.OnClick(F.tabs.craft) F.tabs.world.sc.OnClick(F.tabs.world) end
+local n=0 for id in pairs(PixelHubResources.items) do HandleModifiedItemClick("|Hitem:"..id..":0|h") n=n+1 if F.title.text=="?" then error(id) end end print("ITEMS",n)
+F.clear.sc.OnClick(F.clear) assert(PixelHubDB.resources==nil) draw() draw() for _,f in ipairs(frames) do if rawget(f,"dots") then for _,d in ipairs(f.dots) do assert(not d.shown) end end end
+local add=0 GameTooltip.AddLine=function() add=add+1 end TIPF(GameTooltip,{id=2}) TIPF(GameTooltip,{id=6}) TIPF(GameTooltip,{id=5}) assert(add==1,add) C_Item.GetItemInfoInstant=gii GameTooltip.AddLine=nil SlashCmdList.PIXELHUB("trouver") assert(not F.shown)
+IsControlKeyDown=ctrl C_Map.GetMapInfo,C_Map.GetBestMapForUnit,C_Map.GetWorldPosFromMapPos,C_Map.GetMapPosFromWorldPos=gi,gb,gw,gm WorldMapFrame.shown=true end
+-- hôtel des ventes
+do local MK=NS.Market assert(MK.Price(2589)==60 and MK.Usual(2589)==55,"reprise de Super Market") PixelHubDB.auction.markets["R-Horde"].items[2589]=nil MK.Changed()
+local gp,gpi,gii,gi=GetProfessions,GetProfessionInfo,C_Item.GetItemInfoInstant,C_Item.GetItemInfo
+GetProfessions=function() return 1,2,nil,nil,3 end GetProfessionInfo=function(i) return "m",1,100,150,0,0,({197,393,185})[i] end
+C_Item.GetItemInfoInstant=function(id) local r=PixelHubResources and PixelHubResources.items[id] local c=r and tonumber(r:match("^.-;(%d+)")) or id==777 and 4 or 7 return id,"","","",1,c,1 end
+C_Item.GetItemInfo=function(id) return "Objet"..id,"|Hitem:"..id.."|h",1,1,1,"","",20,"",1,id==777 and 1000 or 0 end
+WALLET=100000 local T0,PC0=time,debugprofilestop NOW=1797960000 time=function() return NOW end local PCC=0 debugprofilestop=function() PCC=PCC+3 return PCC end
+SlashCmdList.PIXELHUB("hv") local F=PixelHubAuctionFrame assert(F.shown) F.sc.OnShow(F) SlashCmdList.PIXELHUB("hv") assert(not F.shown)
+AuctionHouseFrame=new("Frame","AuctionHouseFrame",UIParent) function AuctionHouseFrame:SetScale(v) self.scale=v end
+OPENAH=true fire("AUCTION_HOUSE_SHOW") flush() assert(F.shown and AuctionHouseFrame.scale==0.01)
+flush() assert(AHLOG[#AHLOG][1]=="replicate") assert(MK.state=="waiting")
+-- lin : 5 annonces ; cuir bradé ; équipement sous le prix marchand ; laine ; fil ; étoffe roulée
+REP={} local function rep(id,n,p) REP[#REP+1]={id,n,p*n} end for i=1,20 do rep(2589,20,100+i) end rep(2589,5,20) for i=1,6 do rep(2318,10,150) end rep(2318,3,1) rep(777,1,300) for i=1,6 do rep(2592,20,400) end rep(2996,10,900) rep(2320,4,500) rep(2840,1,0)
+fire("REPLICATE_ITEM_LIST_UPDATE") for i=1,60 do flush() end assert(MK.state=="idle",MK.state) assert(MK.Price(2589)==20 and MK.Usual(2589)==106,MK.Usual(2589)) assert(MK.Price(2318)==1 and MK.Usual(2318)==150 and not MK.Price(2840))
+local deals=MK.Gold("deals") local by={} for _,d in ipairs(deals) do by[d.id]=d end assert(by[777].kind=="vendor" and by[777].profit==700 and by[2589] and by[2589].count==5) print("AFFAIRES",#deals)
+assert(MK.Wait()>0) MK.Scan() assert(MK.state=="idle")
+local function click(f) f.sc.OnClick(f,"LeftButton") end local function show() F.sc.OnShow(F) end
+local G,S for _,f in ipairs(frames) do if rawget(f,"heads") then G=f end if rawget(f,"lots") then S=f end end
+local function rows(t) print("HV "..t,F.sub.text) for _,r in ipairs(G.rows) do if r.shown then print("-",r.name.text,"/",r.sub.text,"/",r.cells[1].text,"/",r.cells[2].text,"/",r.cells[3].text) end end print("-","pied:",G.foot.text,G.empty.text) end
+click(F.tabs[4]) for i=1,30 do flush() end show() rows("à farmer") assert(#G.list>0 and G.list[1].id==2318 and G.list[1].gold.price==150,G.list[1].gold.price)
+for i=2,4 do click(F.gains[i]) show() rows(F.gains[i].name.text) end click(F.gains[1]) flush()
+local e=G.rows[1] click(e) assert(AHLOG[#AHLOG][1]=="search") rows("farm choisi")
+-- catégories
+click(F.tabs[1])
+AuctionCategories={{name="Armes",filters={{classID=2}},subCategories={{name="À une main",filters={{classID=2,subClassID=0}},subCategories={{name="Haches",filters={{classID=2,subClassID=0}}}}}}},{name="Consommables",filters={{classID=0}},subCategories={{name="Potions",filters={{classID=0,subClassID=1}}}}},{name="Jeton"}}
+do local q C_AuctionHouse.SendBrowseQuery=function(x) q=x AHLOG[#AHLOG+1]={"browse",x.searchString} end F.search:SetText("") F.back.sc.OnClick(F.back) assert(F.kind.shown) click(F.kind) local M1=F.menu assert(M1.shown) local L=M1.lines assert(L[1][3].name.text=="Consommables" and not L[1][4].shown,"sans le jeton")
+L[1][2].sc.OnEnter(L[1][2]) assert(L[2][2].name.text=="À une main") L[2][2].sc.OnEnter(L[2][2]) assert(L[3][2].name.text=="Haches" and L[3][2].shown) L[1][3].sc.OnEnter(L[1][3]) assert(L[2][2].name.text=="Potions" and not L[3][1].shown and not L[2][3].shown)
+click(L[2][2]) assert(not M1.shown and q.searchString=="" and q.itemClassFilters[1].subClassID==1 and #q.filters==0 and F.kind.name.text=="Potions") M1.usable.sc.OnClick(M1.usable) assert(q.filters[1]==2) F.search:SetText("soin") click(F.go) assert(q.searchString=="soin" and q.itemClassFilters[1].classID==0) M1.usable.sc.OnClick(M1.usable)
+click(F.kind) click(L[1][1]) assert(#q.itemClassFilters==0 and F.kind.name.text=="Toutes catégories") fire("AUCTION_HOUSE_BROWSE_RESULTS_UPDATED") local full=C_AuctionHouse.HasFullBrowseResults C_AuctionHouse.HasFullBrowseResults=function() return false end local more=0 C_AuctionHouse.RequestMoreBrowseResults=function() more=more+1 end
+local B0=BROWSE BROWSE={} for i=1,200 do BROWSE[i]={itemKey=C_AuctionHouse.MakeItemKey(2589),minPrice=i,totalQuantity=1} end F.wait=true fire("AUCTION_HOUSE_BROWSE_RESULTS_UPDATED") assert(more==0) for i=1,90 do G.sc.OnMouseWheel(G,-1) end assert(more==1) BROWSE=B0 C_AuctionHouse.HasFullBrowseResults=full F.wait=false F.search:SetText("") F.back.sc.OnClick(F.back) end
+-- achat en gros
+click(F.tabs[1])
+click(F.tabs[1]) F.search:SetText("lin") F.go.sc.OnClick(F.go) assert(AHLOG[#AHLOG][1]=="browse") BROWSE={{itemKey=C_AuctionHouse.MakeItemKey(2589),minPrice=20,totalQuantity=405},{itemKey=C_AuctionHouse.MakeItemKey(777),minPrice=300,totalQuantity=1}} fire("AUCTION_HOUSE_BROWSE_RESULTS_UPDATED") rows("recherche") assert(#G.list==2)
+do -- colonne « Pour toi »
+local gc,gj,seen=NS.GearCan,NS.GearJudge,{} local GAINS={["v5"]={gain=9,percent=92.4,better=true},["v6"]={gain=4,percent=40},["item:778"]={gain=-3,percent=-30},["v7"]={gain=1,percent=100,empty=true}} NS.GearCan=function(id) return id>=777 end NS.GearJudge=function(l) seen[l]=(seen[l] or 0)+1 return GAINS[l] end
+C_AuctionHouse.GetItemKeySampleLink=function(k) return k.itemSuffix==5 and "v5" or nil end C_AuctionHouse.GetItemKeyRequiredLevel=function() return 1 end C_TooltipInfo.GetItemKey=function(i,l,x) return {hyperlink="v"..x} end local function K(id,x) local k=C_AuctionHouse.MakeItemKey(id) k.itemSuffix=x or 0 return k end local B1=BROWSE
+BROWSE={{itemKey=K(777,6),minPrice=10,totalQuantity=1},{itemKey=K(777,5),minPrice=20,totalQuantity=3},{itemKey=K(778),minPrice=30,totalQuantity=1},{itemKey=K(779,7),minPrice=5,totalQuantity=1},{itemKey=K(2589),minPrice=5,totalQuantity=9}} fire("AUCTION_HOUSE_BROWSE_RESULTS_UPDATED")
+local function col() local r={} for _,x in ipairs(G.rows) do if x.shown then r[#r+1]=(x.cells[1].text:gsub("|c%x%x%x%x%x%x%x%x",""):gsub("|r","")) end end return table.concat(r," ") end G.heads[1].sc.OnClick(G.heads[1]) assert(col()=="+92 % +40 % vide -30 % -",col()) assert(G.rows[1].sub.text=="3 en vente",G.rows[1].sub.text) G.heads[1].sc.OnClick(G.heads[1]) assert(col():find("^%-"),col())
+C_AuctionHouse.GetItemKeySampleLink=nil NS.GearCan,NS.GearJudge=gc,gj BROWSE=B1 fire("AUCTION_HOUSE_BROWSE_RESULTS_UPDATED") G.heads[2].sc.OnClick(G.heads[2]) end
+READY=false click(G.rows[1]) local n=#AHLOG assert(S.name.text:find("Obj2589")) READY=true fire("AUCTION_HOUSE_THROTTLED_SYSTEM_READY") assert(#AHLOG==n+1 and AHLOG[#AHLOG][2]==2589)
+LOTSC[2589]={{unitPrice=20,quantity=5,auctionID=1,numOwnerItems=0},{unitPrice=30,quantity=10,auctionID=2,numOwnerItems=10},{unitPrice=101,quantity=20,auctionID=3,numOwnerItems=0}} fire("COMMODITY_SEARCH_RESULTS_UPDATED",2589)
+S.count:SetText("8") S.count.sc.OnTextChanged(S.count,true) click(S.act) local a=AHLOG[#AHLOG] assert(a[1]=="start" and a[2]==2589 and a[3]==8) click(S.act) assert(AHLOG[#AHLOG][1]=="start","pas de confirmation avant le prix") fire("COMMODITY_PRICE_UPDATED",50,403) click(S.act) a=AHLOG[#AHLOG] assert(a[1]=="confirm" and a[3]==8) fire("COMMODITY_PURCHASE_SUCCEEDED") assert(S.note.text:find("Acheté"))
+click(S.act) fire("COMMODITY_PRICE_UPDATED",50,403) click(G.rows[2]) assert(AHLOG[#AHLOG][1]=="search" and AHLOG[#AHLOG-1][1]=="cancelbuy")
+-- achat à l'unité
+LOTSI[777]={{buyoutAmount=300,quantity=1,auctionID=55},{buyoutAmount=400,quantity=1,auctionID=56}} fire("ITEM_SEARCH_RESULTS_UPDATED",C_AuctionHouse.MakeItemKey(777)) click(S.lots[2]) click(S.act) assert(AHLOG[#AHLOG][1]~="bid") click(S.act) a=AHLOG[#AHLOG] assert(a[1]=="bid" and a[2]==56 and a[3]==400) fire("AUCTION_HOUSE_PURCHASE_COMPLETED",56)
+WALLET=100 click(S.lots[1]) click(S.act) assert(S.note.text:find("Pas assez")) WALLET=100000
+-- liste d'achats
+click(S.list) assert(PixelHubDB.auction.list[1].id==777) NS.AuctionNeed(2592,12) F.back.sc.OnClick(F.back) rows("liste") assert(#G.list==2) click(F.check) assert(MK.Left()==2) fire("ITEM_SEARCH_RESULTS_UPDATED",C_AuctionHouse.MakeItemKey(777)) flush() assert(AHLOG[#AHLOG][2]==2592) for i=1,6 do flush() end G.rows[1].sc.OnClick(G.rows[1],"RightButton") assert(#PixelHubDB.auction.list==1)
+-- tri et niveaux
+do local gi=C_Item.GetItemInfo C_Item.GetItemInfo=function(id) return "Objet"..id,"|Hitem:"..id.."|h",1,1,({[2589]=5,[777]=30,[2318]=12})[id] or 1,"","",20,"",1,0 end F.search:SetText("") click(F.go) local function ids() local r={} for _,e in ipairs(G.list) do r[#r+1]=e.id end return table.concat(r,",") end
+click(G.heads[4]) assert(ids():find("2589,2318,777$"),ids()) assert(G.heads[4].arrow.shown and G.rows[#G.list].cells[4].text:find("30") and G.rows[#G.list].cells[4].text:find("cff")) click(G.heads[4]) assert(ids():find("^777,2318,2589"),ids()) click(G.heads[5]) assert(G.list[1].id==2318,ids()) click(G.heads[2]) assert(G.list[1].id==2318 or G.list[1].id==2589,ids())
+click(F.kind) F.menu.low:SetText("10") F.menu.low.sc.OnTextChanged(F.menu.low,true) F.menu.high:SetText("20") F.menu.high.sc.OnTextChanged(F.menu.high,true) F.menu.low.sc.OnEnterPressed(F.menu.low) assert(ids()=="2318" and F.kind.name.text:find("10%-20"),ids()) F.menu.low:SetText("") F.menu.low.sc.OnTextChanged(F.menu.low,true) F.menu.high:SetText("") F.menu.high.sc.OnTextChanged(F.menu.high,true) assert(#PixelHubDB.auction.log>3) C_Item.GetItemInfo=gi click(F.tabs[1]) F.back.sc.OnClick(F.back) end
+-- « ça trouve rien »
+do local function n(k) local c=0 for _,a in ipairs(AHLOG) do if a[1]==k then c=c+1 end end return c end local B0=BROWSE local b=n("browse")
+F.search:SetText("") click(F.go) assert(#G.list>0 and G.foot.text:find("dernier scan") and n("browse")==b+1,"recherche vide = tout, tout de suite")
+BROWSE={} fire("AUCTION_HOUSE_BROWSE_RESULTS_UPDATED") assert(#G.list>0) flush() assert(n("browse")==b+2,"réponse vide : on redemande") BROWSE=B0 fire("AUCTION_HOUSE_BROWSE_RESULTS_UPDATED") assert(#G.list==#B0 and not F.wait)
+READY=false click(F.go) assert(n("browse")==b+2) READY=true flush() assert(n("browse")>=b+3 and AHLOG[#AHLOG][1]=="browse","signal du jeu manqué") fire("AUCTION_HOUSE_BROWSE_RESULTS_UPDATED") for i=1,4 do flush() end
+F.back.sc.OnClick(F.back) assert(#G.list==1 and G.list[1].listed) end
+-- vente
+local BAG0=BAG BAG={{id=2589,q=1,c=7,s=5,n=20},{id=2589,q=1,c=7,s=5,n=3},{id=777,q=2,c=4,s=1,n=1},{id=5,q=2,c=4,s=1,n=1,b=true}} local gci=C_Container.GetContainerItemInfo C_Container.GetContainerItemInfo=function(b,s) local x=BAG[s] return x and {itemID=x.id,itemName="Obj"..x.id,stackCount=x.n,isBound=x.b,hyperlink="l"..x.id} end
+click(F.tabs[2]) rows("vendre") assert(#G.list==2) local r for _,x in ipairs(G.rows) do if x.shown and x.entry.id==2589 then r=x end end click(r) fire("COMMODITY_SEARCH_RESULTS_UPDATED",2589) print("VENTE",S.note.text,S.total.text,S.gold.text,S.silver.text,S.copper.text) assert(S.count.text=="23" and S.copper.text=="97" and S.note.text:find("bradée"))
+S.copper:SetText("5") S.silver:SetText("0") click(S.act) assert(AHLOG[#AHLOG][1]=="search" and S.note.text:find("Très en dessous")) S.silver:SetText("1") NEEDC=true click(S.act) a=AHLOG[#AHLOG] assert(a[1]=="post" and a[4]==23 and a[5]==105 and a[3]==2) click(S.act) assert(AHLOG[#AHLOG][1]=="postok") NEEDC=false table.remove(BAG,1) table.remove(BAG,1) fire("AUCTION_HOUSE_AUCTION_CREATED",9) flush() assert(S.name.text:find("Obj777"))
+fire("ITEM_SEARCH_RESULTS_UPDATED",C_AuctionHouse.MakeItemKey(777)) assert(S.note.text:find("marchand")) click(S.act) a=AHLOG[#AHLOG] assert(a[1]=="postitem" and a[5]==299) fire("AUCTION_HOUSE_AUCTION_CREATED",10) flush()
+COPPER=false for _,x in ipairs(G.rows) do if x.shown and x.entry.id==777 then r=x end end click(r) fire("ITEM_SEARCH_RESULTS_UPDATED",C_AuctionHouse.MakeItemKey(777)) assert(S.silver.text=="3" and S.copper.text=="0") COPPER=true
+-- mes ventes
+OWN={{auctionID=70,itemKey=C_AuctionHouse.MakeItemKey(2589),status=0,quantity=23,buyoutAmount=105},{auctionID=71,itemKey=C_AuctionHouse.MakeItemKey(777),status=1,quantity=1,buyoutAmount=299},{auctionID=72,itemKey=C_AuctionHouse.MakeItemKey(2592),status=0,quantity=1,buyoutAmount=390}}
+click(F.tabs[3]) assert(AHLOG[#AHLOG][1]=="owned") fire("OWNED_AUCTIONS_UPDATED") rows("mes ventes") assert(G.rows[1].cells[3].text:find("dépassée") and G.rows[2].cells[3].text:find("vendu") and G.rows[3].cells[3].text:find("moins chère"))
+click(G.rows[1]) click(S.act) assert(AHLOG[#AHLOG][1]~="cancel") click(S.act) a=AHLOG[#AHLOG] assert(a[1]=="cancel" and a[2]==70) fire("AUCTION_CANCELED",70) assert(AHLOG[#AHLOG][1]=="owned")
+-- infobulle, fenêtre du jeu, fermeture
+click(F.toGame) assert(OPENAH and not F.shown and AuctionHouseFrame.scale==1) for _,f in ipairs(frames) do if f.parent==AuctionHouseFrame then click(f) end end assert(F.shown and AuctionHouseFrame.scale==0.01) F:Hide() F.sc.OnHide(F) assert(not OPENAH and AuctionHouseFrame.scale==1)
+SlashCmdList.PIXELHUB("hv Objet2589") show() rows("loin") assert(#G.list==1) click(G.rows[1]) SlashCmdList.PIXELHUB("hv")
+for i=1,3 do NOW=NOW+86400 PixelHubDB.auction.lastFull=0 OPENAH=true fire("AUCTION_HOUSE_SHOW") flush() flush() fire("REPLICATE_ITEM_LIST_UPDATE") for k=1,60 do flush() end OPENAH=false fire("AUCTION_HOUSE_CLOSED") end assert(#MK.History(2589)==4 and select(2,MK.Usual(2589))==4) print("HIST",PixelHubDB.auction.markets["R-Horde"].items[2589].h)
+PixelHubDB.auction.list={} BAG=BAG0 C_Container.GetContainerItemInfo=gci time,debugprofilestop=T0,PC0 GetProfessions,GetProfessionInfo,C_Item.GetItemInfoInstant,C_Item.GetItemInfo=gp,gpi,gii,gi end
+-- livres
+do local B0,M0,Q0,L0,S0=C_Item.GetItemCount,C_Map.GetMapInfo,C_QuestLog.IsQuestFlaggedCompleted,UnitLevel,WorldMapFrame.shown
+local HAVE,RENDU={},{} C_Item.GetItemCount=function(id) return HAVE[id] or 0 end
+assert(NS.Active("books") and PixelHubDB.books["Arthus Pixeltest"][215683]==true,"reprise de Forever Books")
+SlashCmdList.PIXELHUB("livres") local W=PixelHubBooksFrame assert(W.shown)
+local function tab(k) W.tabs[k].sc.OnClick(W.tabs[k]) end local function shown() local n=0 for _,r in ipairs(W.rows) do if r.shown then n=n+1 end end return n end
+assert(W.tabs.missing.name.text=="À trouver (39)" and W.tabs.bags.name.text=="À rendre (1)" and W.tabs.done.name.text=="Rendus (0)",W.tabs.missing.name.text)
+assert(shown()==10 and W.sub.text=="1 trouvé sur 40") print("LIVRE",W.rows[1].name.text,W.rows[1].info.text,W.rows[1].value.text)
+for i=1,8 do W.sc.OnMouseWheel(W,-10) end assert(W.offset==29 and shown()==10) assert(W.rows[10].entry.book.doubt,"le livre douteux en dernier") W.offset=0 W.Refresh()
+-- à portée d'abord : niveau 12, palier 20 et pas de zone ennemie en tête
+do local last=-1 for i=1,30 do W.offset=i-1 W.Refresh() local e=W.rows[1].entry assert(e.rank>=last) last=e.rank end W.offset=0 W.Refresh() end
+assert(W.rows[1].entry.rank==0 and W.rows[1].info.text:find("|cff5ad973") and not W.rows[1].info.text:find("Palier")) do local L=UnitLevel UnitLevel=function() return 6 end W.Refresh() for i=1,10 do local m=W.rows[i].entry.spot.map assert(m~=1422 and m~=1423 and m~=1416,"zone trop haute en tête") print("NIV6",W.rows[i].name.text,W.rows[i].info.text) end UnitLevel=L W.Refresh() end
+-- trouvé dans les sacs, puis rendu
+SND={} HAVE[208800]=1 fire("BAG_UPDATE_DELAYED") flush() assert(SND.UI_RUNECARVING_UPGRADE_COMPLETE,"son du livre") SND={} fire("BAG_UPDATE_DELAYED") flush() assert(not SND.UI_RUNECARVING_UPGRADE_COMPLETE) assert(W.tabs.bags.name.text=="À rendre (2)") HAVE[208800]=nil fire("BAG_UPDATE_DELAYED") flush() assert(W.tabs.bags.name.text=="À rendre (2)")
+RENDU[79097]=true C_QuestLog.IsQuestFlaggedCompleted=function(q) return RENDU[q]==true end fire("QUEST_TURNED_IN",79097) flush() assert(W.tabs.done.name.text=="Rendus (1)" and W.tabs.bags.name.text=="À rendre (1)")
+-- guidage, clic droit
+PixelHubDB.points={} local e=W.rows[1].entry W.rows[1].sc.OnClick(W.rows[1],"LeftButton") assert(PixelHubDB.points["Arthus Pixeltest"][1].title==e.book.title)
+W.rows[1].sc.OnClick(W.rows[1],"RightButton") assert(PixelHubDB.books["Arthus Pixeltest"][e.book.item]==true) tab("bags") assert(shown()==2) W.rows[1].sc.OnClick(W.rows[1],"LeftButton") assert(PixelHubDB.points["Arthus Pixeltest"][1].title=="Owen Thadd")
+W.rows[1].sc.OnEnter(W.rows[1]) W.rows[2].sc.OnClick(W.rows[2],"RightButton") assert(shown()==1) tab("done") assert(shown()==1 and not W.go.shown) tab("missing")
+-- une destination remplace l'autre, les points à la main restent
+do local L=PixelHubDB.points["Arthus Pixeltest"] L[#L+1]={title="à moi",continent=0,wx=-500,wy=-500} local e1,e2=W.rows[1],W.rows[1] tab("missing") W.rows[1].sc.OnClick(W.rows[1],"LeftButton") W.rows[2].sc.OnClick(W.rows[2],"LeftButton") W.rows[1].sc.OnClick(W.rows[1],"LeftButton") assert(#L==2 and L[1].title==W.rows[1].entry.book.title and L[2].title=="à moi",#L)
+for _,r in ipairs(W.rows) do local m=r.entry.spot.map assert(m~=1432 and m~=1436 and m~=1439 and m~=1429,"zone de l'Alliance en tête") end end
+-- palier 60 seul : l'autre personne
+do local mine=PixelHubDB.books["Arthus Pixeltest"] local keep={} for k,v in pairs(mine) do keep[k]=v mine[k]=nil end mine[228136]=true tab("bags") W.go.sc.OnClick(W.go) assert(PixelHubDB.points["Arthus Pixeltest"][1].title=="Oran Snakewrithe") wipe(mine) W.Refresh() assert(W.scene.shown) for k,v in pairs(keep) do mine[k]=v end tab("missing") end
+-- carte : points, survol, clic, option « cacher »
+local D for _,f in ipairs(frames) do if f.pins and f.parent==CANV then D=f end end WorldMapFrame.shown=true
+for _,f in ipairs(frames) do if f.sc.OnUpdate and f.parent==nil and f.shown then f.sc.OnUpdate(f,1) end end for _,f in ipairs(frames) do if f.pins and f.parent==CANV then D=f end end assert(D and #D.shown>30,D and #D.shown)
+local n=#D.shown local p=D.shown[1] CX,CY=p.x,p.y MOUSE=true GameTooltip.shown=false for _,f in ipairs(frames) do if f.sc.OnUpdate and f.parent==nil and f.shown then f.sc.OnUpdate(f,1) end end
+PixelHubDB.points={} assert(CLICKS and CLICKS[105](WorldMapFrame,"LeftButton",.5,.5)==true and PixelHubDB.points["Arthus Pixeltest"][1].title) assert(CLICKS[105](WorldMapFrame,"RightButton",.5,.5)==false)
+MOUSE=false CX,CY=0,0 PixelHubDB.modules.books.hide=false NS.byKey.books.Changed() for _,f in ipairs(frames) do if f.sc.OnUpdate and f.parent==nil and f.shown then f.sc.OnUpdate(f,1) end end assert(#D.shown>n) assert(CLICKS[105](WorldMapFrame,"LeftButton",.5,.5)==false) PixelHubDB.modules.books.hide=true
+NS.SetEnabled(NS.byKey.books,false) for _,q in ipairs(D.pins) do assert(not q.art.shown) end assert(not W.shown) NS.SetEnabled(NS.byKey.books,true) for _,f in ipairs(frames) do if f.sc.OnUpdate and f.parent==nil and f.shown then f.sc.OnUpdate(f,1) end end assert(D.pins[1].art.shown) SlashCmdList.PIXELHUB("livres") SlashCmdList.PIXELHUB("livres") assert(not W.shown)
+PixelHubDB.points={} C_Item.GetItemCount,C_QuestLog.IsQuestFlaggedCompleted,WorldMapFrame.shown=B0,Q0,S0 end
+-- butin
+do local L="|HlootHistory:%d|h[Butin]|h\194\160: " LOOT_ROLL_NEED_SELF=L.."Vous avez choisi Besoin pour\194\160: %s" LOOT_ROLL_NEED=L.."%s a choisi Besoin pour\194\160: %s" LOOT_ROLL_GREED=L.."%s a choisi Cupidité pour\194\160: %s" LOOT_ROLL_PASSED=L.."%s a passé sur\194\160: %s" LOOT_ROLL_ROLLED_NEED=L.."Jet de Besoin - %d pour %s par %s" LOOT_ROLL_ROLLED_GREED=L.."Jet de Cupidité - %1$d pour %3$s, %2$s" LOOT_ROLL_WON=L.."%s a gagné\194\160: %s" LOOT_ROLL_YOU_WON=L.."Vous avez gagné\194\160: %s" LOOT_ROLL_ALL_PASSED=L.."Tout le monde a passé sur\194\160: %s"
+local function item(id,n) return "|cff0070dd|Hitem:"..id..":0:0:0|h["..n.."]|h|r" end local ROLLS={[1]=item(500,"Hache"),[2]=item(501,"Anneau")}
+GetLootRollItemInfo=function(r) return 135,r==1 and "Hache" or "Anneau",1,3 end GetLootRollItemLink=function(r) return ROLLS[r] end HandleModifiedItemClick=HandleModifiedItemClick
+local gi,gt,IC=C_Item.GetItemInfo,GetTime,ITEM_QUALITY_COLORS local NOW=5000 GetTime=function() return NOW end C_Item.GetItemInfo=function() end
+function KN() end local store INST="Les Mortemines" fire("PLAYER_ENTERING_WORLD") store=PixelHubDB.loot assert(store.run==1 and store.place=="Les Mortemines")
+local P for _,f in ipairs(frames) do if f.cards then P=f end end assert(P)
+-- par l'historique du jeu
+fire("START_LOOT_ROLL",1,60000) assert(P.shown and P.cards[1].shown and P.cards[1].name.text:find("Hache") and P.cards[1].sub.text=="En attente des choix...")
+local function r(n,c,s,roll,me,w) return {playerName=n,playerClass=c,state=s,roll=roll,isSelf=me or false,isWinner=w or false,playerGUID="g"} end
+LH={[7]={lootListKey=7,itemHyperlink=ROLLS[1],allPassed=false,startTime=4000,duration=60000,rollInfos={r("Arthus Pixeltest","HUNTER",3,nil,true),r("Bob","HUNTER",0),r("Zoe","HUNTER",4),r("Paul","HUNTER",5)}}}
+fire("LOOT_HISTORY_UPDATE_DROP",9,7) local c=P.cards[1] assert(not P.cards[2].shown,"un seul objet") assert(c.sub.text=="3 sur 4 ont choisi",c.sub.text) assert(c.lines[1].name.text:find("Bob") and c.lines[2].name.text:find("Toi") and not c.lines[3].shown and c.more.text=="1 a passé") assert(c.drop.boss=="Edwin VanCleef")
+fire("CHAT_MSG_LOOT",L:format(3).."Bob a passé sur\194\160: "..ROLLS[1]) assert(c.lines[1].name.text:find("Bob"),"le chat ne corrige pas l'historique")
+local D=LH[7] D.rollInfos={r("Arthus Pixeltest","HUNTER",3,88,true),r("Bob","HUNTER",0,12,false,true),r("Zoe","HUNTER",3,99),r("Paul","HUNTER",5)} D.winner=D.rollInfos[2] fire("LOOT_HISTORY_UPDATE_DROP",9,7)
+assert(c.sub.text:find("Gagné par") and c.sub.text:find("12") and c.lines[1].roll.text==12 and c.lines[2].name.text:find("Zoe")) assert(#store.log==1 and #store.log[1].rolls==4 and store.log[1].rolls[1].won and store.log[1].boss=="Edwin VanCleef") fire("LOOT_HISTORY_UPDATE_DROP",9,7) assert(#store.log==1)
+-- par le chat (créatures ordinaires)
+fire("START_LOOT_ROLL",2,60000) local function say(t) fire("CHAT_MSG_LOOT",(L:format(4)..t)) end assert(P.cards[1].name.text:find("Anneau") and P.cards[2].name.text:find("Hache"))
+say("Bob a choisi Cupidité pour\194\160: "..ROLLS[2]) say("Vous avez choisi Besoin pour\194\160: "..ROLLS[2]) say("Bob a gagné un truc") say("Jet de Besoin - 43 pour "..ROLLS[2].." par Arthus Pixeltest") say("Jet de Cupidité - 71 pour Bob, "..ROLLS[2]) SND={} say("Vous avez gagné\194\160: "..ROLLS[2])
+c=P.cards[1] assert(c.sub.text:find("Tu as gagné") and c.sub.text:find("43") and SND.UI_LEGENDARY_LOOT_TOAST) assert(c.lines[2].name.text:find("Bob") and c.lines[2].roll.text==71) assert(#store.log==2 and store.log[2].rolls[1].me)
+fire("CHAT_MSG_LOOT",secret) fire("CHAT_MSG_LOOT","Vous recevez le butin : "..ROLLS[2]) assert(#store.log==2)
+c.sc.OnEnter(c) SlashCmdList.PIXELHUB("butin") local W=PixelHubLootFrame assert(W.shown and W.rows[2].shown and not W.rows[3].shown and W.rows[1].name.text:find("Anneau") and W.sub.text=="Les Mortemines") for _,k in ipairs{"who","all","run"} do W.tabs[k].sc.OnClick(W.tabs[k]) for i=1,2 do W.rows[i].sc.OnEnter(W.rows[i]) W.rows[i].sc.OnClick(W.rows[i]) end print("BUTIN",k,W.rows[1].name.text,W.rows[1].info.text,W.rows[1].value.text,W.rows[1].detail.text) end
+-- expiration, puis /reload qui renvoie un vieux résultat, puis tout le monde passe
+MOUSE=false NOW=NOW+16 P.sc.OnUpdate(P,1) assert(not P.shown) fire("LOOT_HISTORY_UPDATE_DROP",9,7) assert(not P.shown and #store.log==2)
+LH[8]={lootListKey=8,itemHyperlink=ROLLS[2],allPassed=true,startTime=1,duration=60000,rollInfos={}} fire("LOOT_HISTORY_UPDATE_DROP",9,8) assert(P.cards[1].sub.text=="Tout le monde a passé" and #store.log==3) W.Refresh() assert(W.rows[1].value.text:find("personne"))
+-- le chat donne le gagnant avant l'historique : une seule carte ; croix pour fermer
+wipe(LH) NOW=NOW+16 P.sc.OnUpdate(P,1) say("Zoe a gagné\194\160: "..ROLLS[1]) assert(P.cards[1].lines[1].pick.text=="Gagnant") LH[9]={lootListKey=9,itemHyperlink=ROLLS[1],allPassed=false,startTime=2,duration=60000,rollInfos={r("Zoe","HUNTER",0,50,false,true)}} LH[9].winner=LH[9].rollInfos[1] fire("LOOT_HISTORY_UPDATE_DROP",9,9) assert(not P.cards[2].shown and #store.log==4 and store.log[4].rolls[1].pick==1)
+for _,f in ipairs(frames) do if f.parent==P.cards[1] and f.sc.OnClick then f.sc.OnClick(f) end end assert(not P.shown)
+-- valeurs secrètes
+LH[10]={lootListKey=10,itemHyperlink=ROLLS[1],allPassed=secret,startTime=secret,duration=secret,rollInfos={r(secret,secret,secret,secret)}} fire("LOOT_HISTORY_UPDATE_DROP",9,10) assert(P.shown) NOW=NOW+400 P.sc.OnUpdate(P,1) assert(not P.shown and #store.log==4)
+-- nouvelle série seulement dans un autre donjon ; dehors, série 0
+fire("PLAYER_ENTERING_WORLD") assert(store.run==1) INST=nil fire("PLAYER_ENTERING_WORLD") assert(store.run==1)
+-- exemple, mode Édition, vidage
+SlashCmdList.PIXELHUB("butin test") assert(P.shown) flush() assert(P.cards[1].sub.text:find("Mirelle") and #store.log==4) NOW=NOW+60 P.sc.OnUpdate(P,1) assert(not P.shown) EVR["EditMode.Enter"]() assert(P.shown) EVR["EditMode.Exit"]() flush() assert(not P.shown)
+W.clear.sc.OnClick(W.clear) assert(#store.log==4) W.clear.sc.OnClick(W.clear) assert(#store.log==0 and W.scene.shown) flush() W:Hide()
+NS.SetEnabled(NS.byKey.loot,false) fire("START_LOOT_ROLL",1,60000) assert(not P.shown) NS.SetEnabled(NS.byKey.loot,true) C_Item.GetItemInfo,GetTime=gi,gt end
+-- infobulle de l'hôtel des ventes : la variante exacte
+do local meta=getmetatable(GameTooltip) local last meta.SetItemKey=function(_,i,l,x) last="key"..i.."/"..x end local o1,o2=meta.SetItemByID,meta.SetHyperlink meta.SetItemByID=function(_,i) last="id"..i end meta.SetHyperlink=function(_,l) last=l end
+local R for _,f in ipairs(frames) do if rawget(f,"cells") and f.sc.OnEnter then R=R or f end end assert(R,"ligne") local e=R.entry R.entry={id=5} R.sc.OnEnter(R) assert(last=="id5") R.entry={id=5,key={itemID=5,itemLevel=0,itemSuffix=0}} R.sc.OnEnter(R) assert(last=="id5")
+C_AuctionHouse.GetItemKeyRequiredLevel=function() return 1 end R.entry={id=5,key={itemID=5,itemLevel=9,itemSuffix=77}} R.sc.OnEnter(R) assert(last=="key5/77",last) C_AuctionHouse.GetItemKeySampleLink=function() return "lien77" end R.sc.OnEnter(R) assert(last=="lien77") C_AuctionHouse.GetItemKeySampleLink=nil R.entry=e meta.SetItemByID,meta.SetHyperlink=o1,o2 end
+-- équipement
+do C_Item.EquipItemByName=function(l,s) EQ={l,s} end local K=IsControlKeyDown local gi,gii,ci,ns_,ic=C_Item.GetItemInfo,C_Item.GetItemInfoInstant,C_Container.GetContainerItemInfo,C_Container.GetContainerNumSlots,UnitNameUnmodified local TK=GameTooltip.AddDoubleLine
+local function item(id,place,class,sub,lvl,st) local l="|Hitem:"..id.."|h[O"..id.."]|h" IT=IT or {} IT[l]={id=id,p=place,c=class,s=sub,l=lvl,st=st} return l end
+C_Item.GetItemInfoInstant=function(l) local x=IT[l] if x then return x.id,"","",x.p,1,x.c,x.s end end C_Item.GetItemInfo=function(l) local x=IT[l] if x then return "O"..x.id,l,2,x.l,x.l,"","",1,x.p,1,0,x.c,x.s,x.bind or 2 end end
+local S,A,D,ST="ITEM_MOD_STRENGTH_SHORT","ITEM_MOD_AGILITY_SHORT","ITEM_MOD_DAMAGE_PER_SECOND_SHORT","ITEM_MOD_STAMINA_SHORT"
+local old=item(1,"INVTYPE_CHEST",4,2,5,{[A]=4,RESISTANCE0_NAME=50}) local good=item(2,"INVTYPE_CHEST",4,2,8,{[A]=8,RESISTANCE0_NAME=60}) local bad=item(3,"INVTYPE_CHEST",4,1,5,{[S]=9}) local mail=item(4,"INVTYPE_CHEST",4,3,5,{[A]=50}) local late=item(5,"INVTYPE_CHEST",4,2,30,{[A]=30})
+local ring1,ring2,ring3=item(6,"INVTYPE_FINGER",4,0,1,{[A]=1}),item(7,"INVTYPE_FINGER",4,0,1,{[A]=5}),item(8,"INVTYPE_FINGER",4,0,1,{[A]=3})
+local bow=item(9,"INVTYPE_RANGED",2,2,1,{[D]=5}) local bow2=item(10,"INVTYPE_RANGED",2,2,1,{[D]=8}) local two=item(11,"INVTYPE_2HWEAPON",2,10,1,{[A]=6,[D]=5}) local one=item(12,"INVTYPE_WEAPON",2,7,1,{[A]=2,[D]=6}) local held=item(13,"INVTYPE_HOLDABLE",4,0,1,{[A]=9}) local rod=item(14,"INVTYPE_2HWEAPON",2,20,1,{[D]=1}) local cape=item(15,"INVTYPE_CLOAK",4,1,1,{[ST]=2})
+WORN={player={[5]=old,[11]=ring1,[12]=ring2,[18]=bow,[16]=one}} BAGL={} C_Container.GetContainerNumSlots=function(b) return b==0 and #BAGL or 0 end C_Container.GetContainerItemInfo=function(b,s) local l=BAGL[s] return l and {hyperlink=l,isBound=BOUNDL==l,iconFileID=1,itemID=IT[l].id,stackCount=1} end
+UnitClass=function(u) if u=="party1" then return "Guerrier","WARRIOR" end return "Chasseur","HUNTER" end
+fire("PLAYER_EQUIPMENT_CHANGED") flush()
+local function L(l,n,m) return NS.GearLabel(l,n,m) end local function my(l) return (select(2,L(l,nil,true))) end
+assert(my(good).better and my(good).slot==5 and L(good,nil,true):find("|cff5ad973%+%d+ %%")) assert(not my(bad).better and L(bad,nil,true):find("|cffff6a50%-")) assert(my(mail)==nil,"maille avant 40") assert(my(ring3).slot==11 and my(ring3).better) assert(my(bow2).better and my(bow2).slot==18) assert(my(cape).empty and L(cape,nil,true):find("emplacement vide")) assert(my(old).gain==0)
+print("STUFF",L(good,nil,true),L(bad,nil,true),L(ring3,nil,true),L(bow2,nil,true),L(two,nil,true))
+-- armes : deux mains contre une main + main gauche ; canne à pêche
+assert(my(two).slot==16 and math.abs(my(two).old-(2*2.9+6*0.5))<0.35) WORN.player[17]=held fire("PLAYER_EQUIPMENT_CHANGED") flush() assert(not my(two).better) WORN.player[16],WORN.player[17]=two,nil fire("PLAYER_EQUIPMENT_CHANGED") flush() assert(my(held)==nil and my(one)) WORN.player[16]=rod fire("PLAYER_EQUIPMENT_CHANGED") flush() assert(my(one)==nil and my(two)==nil) WORN.player[16]=one fire("PLAYER_EQUIPMENT_CHANGED") flush()
+-- scores et pourcentages : le texte affiché fait foi, sans compter deux fois ; les effets passagers ne comptent pas ; palier de niveau
+do local CR="ITEM_MOD_CRIT_RATING_SHORT" local lv=UnitLevel local tip=C_TooltipInfo.GetHyperlink local function at(n) UnitLevel=function() return n end fire("PLAYER_EQUIPMENT_CHANGED") flush() end at(60) local function val(l) local r=my(l) return r.gain+r.old end
+local function W(k,n) local i=0 for v in NS.GearWeights["HUNTER/beastmastery"][k]:gmatch("%S+") do i=i+1 if i==n then return tonumber(v) end end end
+local c1=item(31,"INVTYPE_CHEST",4,2,1,{[CR]=14}) assert(math.abs(val(c1)-14*W("crit",7))<.01,val(c1))
+local TXT={} C_TooltipInfo.GetHyperlink=function(l) return {lines=TXT[l] or {}} end local c3=item(33,"INVTYPE_CHEST",4,2,1,{[A]=1}) TXT[c3]={{leftText="Titre 5%"},{leftText="|cff00ff00Équipé : Augmente de 2% vos chances de toucher.|r"},{leftText="Équipé : 5% de chances de coup critique pendant 10 sec."},{leftText="(2) Ensemble : +1% critique"},{leftText=secret}} assert(math.abs(val(c3)-(W("agi",7)+20*W("hit",7)))<.01,val(c3))
+local c4=item(34,"INVTYPE_CHEST",4,2,1,{[CR]=14}) TXT[c4]={{leftText="Équipé : Augmente vos chances d'infliger un coup critique de 1%."}} assert(math.abs(val(c4)-14*W("crit",7))<.01,"pas compté deux fois")
+at(10) assert(math.abs(val(c4)-14*W("crit",1))<.01) at(11) assert(math.abs(val(c4)-14*W("crit",2))<.01) at(59) assert(math.abs(val(c4)-14*W("crit",6))<.01) UnitLevel=lv C_TooltipInfo.GetHyperlink=tip fire("PLAYER_EQUIPMENT_CHANGED") flush()
+local names,n={str=1,agi=1,sta=1,int=1,spi=1,ap=1,rap=1,sp=1,sd=1,heal=1,mp5=1,arm=1,def=1,block=1,crit=1,hit=1,haste=1,exp=1,dodge=1,parry=1,blockr=1,dps=1,odps=1,rdps=1},0 for k,s in pairs(NS.GearWeights) do n=n+1 for stat,list in pairs(s) do assert(names[stat],stat) local c=0 for v in list:gmatch("%S+") do c=c+1 assert(tonumber(v) and tonumber(v)>=0) end assert(c==7,k..stat) end end assert(n==27,n) end
+-- objet pas encore chargé
+local ghost=item(16,"INVTYPE_CHEST",4,2,1,nil) assert(my(ghost)==nil) IT[ghost].st={[A]=20} assert(my(ghost).better)
+-- infobulle
+local said GameTooltip.AddDoubleLine=function(_,a,b) said=a.."/"..b end TIPLINK=late TIPF(GameTooltip,{id=5}) assert(said:find("Mieux que le tien") and said:find("au niveau 30") and said:find("Maîtrise des bêtes"),said) said=nil TIPLINK=old TIPF(GameTooltip,{id=1}) assert(said==nil,"objet porté") TIPLINK=nil
+-- sacs : flèches, proposition, « plus tard », équiper
+SND={} BAGL={bad,late,ring3,good} local function btn(i) local b=new("Button") b.GetBagID=function() return 0 end b.GetID=function() return i end return b end CCB.btn={btn(1),btn(2),btn(3),btn(4)} CCB.shown=true
+fire("BAG_UPDATE_DELAYED") flush() local N={} for i,b in ipairs(CCB.btn) do for _,f in ipairs(frames) do if f.parent==b and f.shown then N[#N+1]=i end end end assert(table.concat(N,",")=="3,4",table.concat(N,",")) assert(SND.UI_WARFORGED_ITEM_LOOT_TOAST,"son de la carte") SND={} fire("BAG_UPDATE_DELAYED") flush() assert(not SND.UI_WARFORGED_ITEM_LOOT_TOAST)
+local Q for _,f in ipairs(frames) do if rawget(f,"wear") and rawget(f,"found") then Q=f end end assert(Q and Q.shown and Q.found.link==good and Q.name.text:find("se liera")) Q.wear.sc.OnClick(Q.wear) assert(EQ[1]==good and EQ[2]==5 and not Q.shown) fire("BAG_UPDATE_DELAYED") flush() assert(Q.shown)
+for _,f in ipairs(frames) do if f.parent==Q and f.sc.OnClick and f~=Q.wear then f.sc.OnClick(f) end end assert(not Q.shown) fire("BAG_UPDATE_DELAYED") flush() assert(Q.shown and Q.found.link==ring3) combat=true EQ=nil Q.wear.sc.OnClick(Q.wear) assert(EQ==nil) fire("PLAYER_REGEN_DISABLED") combat=false
+-- un objet ordinaire ne se lie pas
+IT[ring3].bind=0 fire("BAG_UPDATE_DELAYED") flush() assert(Q.shown and Q.found.link==ring3 and not Q.name.text:find("liera") and Q.title.text:find("Mieux")) IT[ring3].bind=2
+-- équipement automatique : objets liés seulement, une seule fois
+PixelHubDB.modules.gear.auto=true SlashCmdList.PIXELHUB("stuff") assert(EQ==nil and Q.shown and Q.found.link==good) BOUNDL=good fire("BAG_UPDATE_DELAYED") flush() assert(EQ[1]==good) EQ=nil fire("BAG_UPDATE_DELAYED") flush() assert(EQ==nil) PixelHubDB.modules.gear.auto=false
+-- spécialisation : talents, puis choix
+assert(my(good).gain>0) SPENT={1,0,9} UnitClass=function(u) if u=="party1" then return "Guerrier","WARRIOR" end return "Druide","DRUID" end fire("TRAIT_CONFIG_UPDATED") flush() TIPLINK=ring3 TIPF(GameTooltip,{id=1}) assert(said:find("Restauration"),said) SPENT={0,8,1} fire("TRAIT_CONFIG_UPDATED") flush() TIPF(GameTooltip,{id=1}) assert(said:find("Farouche")) SPENT={0,0,0} UnitClass=function(u) if u=="party1" then return "Guerrier","WARRIOR" end return "Chasseur","HUNTER" end fire("TRAIT_CONFIG_UPDATED") flush()
+-- son en mettant mieux, pas en mettant moins bien, en retirant, ni en rangeant la canne
+do local gt=GetTime local NOW=20000 GetTime=function() return NOW end local U="UI_ITEM_UPGRADE_UI_ITEM_UPGRADED" local function put(s,l) NOW=NOW+5 SND={} WORN.player[s]=l fire("PLAYER_EQUIPMENT_CHANGED",s,l==nil) local r=SND[U] flush() return r or false end
+assert(put(5,good)) assert(not put(5,old)) assert(not put(5,nil)) assert(put(5,old)) assert(put(11,ring3)) assert(not put(12,ring1),"5 -> 1") assert(put(12,ring2)) assert(not put(16,rod)) assert(not put(16,one)) assert(put(16,two)) assert(not put(16,one)) put(11,ring1)
+PixelHubDB.tunes.gear="none" assert(not put(5,good)) put(5,old) PixelHubDB.tunes.gear="legend" SND={} NOW=NOW+5 WORN.player[5]=good fire("PLAYER_EQUIPMENT_CHANGED",5,false) flush() assert(SND.UI_LEGENDARY_LOOT_TOAST) PixelHubDB.tunes.gear=nil put(5,old) GetTime=gt end
+-- groupe : inspection et panneau Butin
+PARTY={party1=1} GetNumGroupMembers=function() return 1 end UnitNameUnmodified=function(u) if u=="party1" then return "Bob","Dur" end return "Arthus","Pixeltest" end WORN.party1={[5]=bad} local gt=GetTime local NOW=9000 GetTime=function() return NOW end
+for _,t in ipairs(ALLT) do t() end assert(INSP=="party1") fire("INSPECT_READY","g") flush() assert(INSP==nil) assert(L(good,"Bob Dur"):find("%-")) assert(L(good,"Inconnu")==nil) INSP=nil NOW=NOW+60 for _,t in ipairs(ALLT) do t() end assert(INSP==nil,"encore frais") NOW=NOW+700 combat=true for _,t in ipairs(ALLT) do t() end assert(INSP==nil) combat=false for _,t in ipairs(ALLT) do t() end assert(INSP=="party1") WORN.party1={} fire("INSPECT_READY","g") flush() assert(L(good,"Bob Dur"),"une réponse vide n'efface rien")
+do local g1,g2=GetLootRollItemInfo,GetLootRollItemLink GetLootRollItemInfo=function() return 1,"O2",1,2 end GetLootRollItemLink=function() return good end fire("START_LOOT_ROLL",77,60000) local P for _,f in ipairs(frames) do if f.cards then P=f end end assert(P.cards[1].sub.text:find("Pour toi : ") and P.cards[1].sub.text:find("%+"),P.cards[1].sub.text)
+fire("CHAT_MSG_LOOT",LOOT_ROLL_NEED:format(1,"Bob Dur",good)) assert(P.cards[1].lines[1].gain.text:find("%-"),"intérêt de Bob") print("JET",P.cards[1].sub.text,P.cards[1].lines[1].name.text,P.cards[1].lines[1].gain.text) fire("CHAT_MSG_LOOT",LOOT_ROLL_NEED_SELF:format(1,good)) assert(not P.cards[1].sub.text:find("Pour toi")) NOW=NOW+999 P.sc.OnUpdate(P,1) GetLootRollItemInfo,GetLootRollItemLink=g1,g2 end
+-- mes prochains objets
+do local save={} for _,k in ipairs({"GetItemInfoInstant","GetItemInfo","GetItemStats","RequestLoadItemDataByID"}) do save[k]=C_Item[k] end local qd,pw,tw,gt=C_QuestLog.IsQuestFlaggedCompleted,NS.PlayerWorld,NS.ToWorld,NS.GuideTo local DONE,MONEY={},GetMoney
+local function I(l) return tonumber(l) or tonumber(tostring(l):match("item:(%d+)")) end
+local X={[901]={"INVTYPE_CHEST",4,2,6},[902]={"INVTYPE_CHEST",4,2,9},[903]={"INVTYPE_CHEST",4,3,50},[904]={"INVTYPE_FEET",4,2,4},[905]={"INVTYPE_CHEST",4,2,7},[906]={"INVTYPE_CHEST",4,2,8},[907]={"INVTYPE_CLOAK",4,1,3},[908]={"INVTYPE_CHEST",4,2,1}} local LOADED={}
+C_Item.GetItemInfoInstant=function(l) local id=I(l) local x=X[id] if x then return id,"","",x[1],1,x[2],x[3] end return save.GetItemInfoInstant(l) end C_Item.GetItemInfo=function(l) local id=I(l) if X[id] then if not LOADED[id] then return end return "O"..id,"item:"..id,2,X[id][6] or 5,X[id][5] or 5 end return save.GetItemInfo(l) end C_Item.GetItemStats=function(l) local id=I(l) if X[id] then return LOADED[id] and {[A]=X[id][4]} or nil end return save.GetItemStats(l) end C_Item.RequestLoadItemDataByID=function(id) ASKS=(ASKS or 0)+1 if id~=906 then LOADED[id]=true end end
+if PixelHubUpgradesFrame then PixelHubUpgradesFrame:Hide() end SlashCmdList.PIXELHUB("objets") local F=PixelHubUpgradesFrame assert(F.shown and PixelHubGear and PixelHubGear.build) local n=0 for _ in pairs(PixelHubGear.items) do n=n+1 end assert(n>10000,n) for i=1,40 do F.sc.OnUpdate(F,1) end F:Hide()
+local real=PixelHubGear PixelHubGear={build="t",instances={[36]="1436;0.38;0.77"},items={[901]="0;8;2;0|Q:9001,9002,9003",[902]="8;12;2;0|V500:71,72|D:73=250",[903]="5;8;2;0|V1:71",[904]="5;10;2;2|V1:71",[905]="8;12;2;0|B:36=172=Edwin=12",[906]="8;12;2;0|V1:71",[907]="60;60;2;0|V1:71",[908]="5;5;2;0|V1:71"},
+npcs={c71="Bob;5;5;0;H|1:100,100",c72="Alli;5;5;0;A|1:110,110",c73="Loup;9;10;1;|1:200,200,210,210",c74="Donneur;5;5;0;H|1:300,300",o75="Coffre;0;0;0;|2:1,1"},quests={[9001]="Vieille;5;3;A;0;;c74;",[9003]="Trop dure;27;5;H;0;;c74;",[9002]="La bonne;6;4;H;0;8999;c74;"}}
+C_QuestLog.IsQuestFlaggedCompleted=function(q) return DONE[q] or false end NS.PlayerWorld=function() return 0,0,0 end NS.ToWorld=function(m,x,y) return m==1436 and 1 or 0,x*1000,y*1000 end local WENT NS.GuideTo=function(t,c,x) WENT=t..c.."/"..math.floor(x+.5) end GetMoney=function() return 100 end
+local wp=WORN.player[5] WORN.player[5]=item(41,"INVTYPE_CHEST",4,2,1,{[A]=2}) fire("PLAYER_EQUIPMENT_CHANGED") flush() ASKS=0 SlashCmdList.PIXELHUB("objets") for i=1,60 do F.sc.OnUpdate(F,1) end
+local function rows() local r={} for _,x in ipairs(F.rows) do if x.shown then r[#r+1]=x.entry.id end end return table.concat(r,",") end assert(rows()=="902,901,905",rows()) F.kinds.Q.sc.OnClick(F.kinds.Q) assert(rows()=="901") F.kinds[""].sc.OnClick(F.kinds[""]) assert(ASKS>=12,"l'objet qui ne vient jamais est abandonné") assert(F.sub.text:find("3 améliorations"),F.sub.text)
+local function from(id) for _,x in ipairs(F.rows) do if x.shown and x.entry.id==id then return x.from.text,x end end return "absent" end assert(from(902):find("Créature : Loup %(niv. 10 élite%), 25 %%") and from(902):find("%+1"),from(902)) assert(from(905):find("Donjon : ") and from(905):find("Edwin, 17 %%"),from(905)) assert(from(901):find("Quête : ") and from(901):find("suite de quêtes") and not from(901):find("%(%+"),from(901))
+local function go(id) local _,x=from(id) x.sc.OnClick(x) end go(902) assert(WENT=="Loup0/200",WENT) go(905) assert(WENT:find("1/380"),WENT) go(901) assert(WENT=="Donneur0/300",WENT) F.rows[1].sc.OnEnter(F.rows[1])
+GetMoney=function() return 900 end DONE[8999]=true fire("QUEST_TURNED_IN",1,0,0) flush() for i=1,60 do F.sc.OnUpdate(F,1) end assert(from(902):find("Marchand : Bob, 500c") and not from(902):find("trop cher"),from(902)) assert(not from(901):find("suite de")) assert(rows()=="902,901,905",rows()) DONE[9002]=true fire("PLAYER_LEVEL_UP",13) flush() for i=1,60 do F.sc.OnUpdate(F,1) end assert(rows()=="902,905",rows())
+F.kinds.D.sc.OnClick(F.kinds.D) assert(rows()=="902" and from(902):find("Créature")) F.kinds.B.sc.OnClick(F.kinds.B) assert(rows()=="905") F.kinds.F.sc.OnClick(F.kinds.F) assert(rows()=="" and F.scene.shown) F.kinds[""].sc.OnClick(F.kinds[""]) assert(rows()=="902,905") F.slots[1].sc.OnClick(F.slots[1]) assert(rows()=="") F.slots[5].sc.OnClick(F.slots[5]) assert(rows()=="902,905") F.slots[0].sc.OnClick(F.slots[0]) F.levels[5].sc.OnClick() for i=1,60 do F.sc.OnUpdate(F,1) end F.levels[0].sc.OnClick() for i=1,60 do F.sc.OnUpdate(F,1) end
+-- à l'hôtel des ventes
+local _,mk=NS.Market.Items() local was=mk.scan mk.scan=time() local P=NS.Market.Price NS.Market.Price=function(id) if id==905 then return 50,time(),1 end end F.levels[0].sc.OnClick() for i=1,60 do F.sc.OnUpdate(F,1) end assert(from(905):find("Hôtel des ventes : 50c"),from(905))
+-- un scan plus récent ne l'a pas revu : il disparaît, sans rouvrir la fenêtre
+mk.scan=time()+60 NS.Market.Changed() flush() for i=1,60 do F.sc.OnUpdate(F,1) end assert(not from(905):find("Hôtel des ventes"),from(905)) mk.scan=time() NS.Market.Changed() flush() for i=1,60 do F.sc.OnUpdate(F,1) end assert(from(905):find("Hôtel des ventes"),from(905))
+-- un clic lance la recherche, trié sur « Pour toi » ; une seule variante : ouverte d'office
+do local A=PixelHubAuctionFrame local B0,op=BROWSE,NS.Market.open NS.Market.open=true AHLOG={} go(905) flush() flush() assert(A.shown and A.search:GetText()=="O905" and A.goto==905) local seen for _,l in ipairs(AHLOG) do if l[1]=="browse" and l[2]=="O905" then seen=true end end assert(seen)
+BROWSE={{itemKey=C_AuctionHouse.MakeItemKey(905),minPrice=50,totalQuantity=1},{itemKey=C_AuctionHouse.MakeItemKey(902),minPrice=60,totalQuantity=1}} AHLOG={} fire("AUCTION_HOUSE_BROWSE_RESULTS_UPDATED") flush() flush() assert(A.goto==nil) local hit for _,l in ipairs(AHLOG) do if l[1]=="search" and l[2]==905 then hit=true end end assert(hit,"annonce ouverte")
+NS.Market.open=op BROWSE=B0 A.search:SetText("") A.back.sc.OnClick(A.back) A:Hide() end
+mk.scan=was NS.Market.Price=P
+-- quête en cours et proche avant un gros gain au loin ; une seule récompense par quête et par emplacement
+PixelHubGear.items={[901]="0;8;2;0|Q:9005",[902]="0;8;2;0|Q:9005",[909]="0;8;2;0|Q:9006"} X[909]={"INVTYPE_CHEST",4,2,45} PixelHubGear.npcs.c76="Lointain;5;5;0;H|1436:300,300" PixelHubGear.quests[9005]="Ici;6;4;H;0;;c74;" PixelHubGear.quests[9006]="Ailleurs;6;4;H;0;;c76;" local onq=C_QuestLog.IsOnQuest C_QuestLog.IsOnQuest=function(q) return q==9005 end
+F.levels[0].sc.OnClick() for i=1,60 do F.sc.OnUpdate(F,1) end assert(rows()=="902,909",rows()) assert(from(902):find("en cours") and from(909):find("loin d'ici"),from(909))
+-- fiche vide dans les données : le jeu a le dernier mot ; donjon sans niveau : celui de son butin
+X[910]={"INVTYPE_CHEST",4,2,60,60,70} X[911]={"INVTYPE_CHEST",4,2,61} X[912]={"INVTYPE_CHEST",4,2,62} PixelHubGear.items={[902]="0;8;2;0|Q:9005",[910]="0;0;0;0|Q:9005",[911]="0;8;2;0|B:77=500=Vieux=0",[912]="0;8;2;0|B:78=500=Jeune=0",[913]="60;70;4;0|B:77=1=Vieux=0",[914]="5;10;2;0|B:78=1=Jeune=0"} PixelHubGear={build="t2",items=PixelHubGear.items,npcs=PixelHubGear.npcs,quests=PixelHubGear.quests,instances={[77]="1436;0.1;0.1",[78]="1436;0.1;0.1"}}
+F.levels[0].sc.OnClick() for i=1,60 do F.sc.OnUpdate(F,1) end assert(rows()=="912,902" or rows()=="902,912",rows())
+-- réputation exigée, raid, lieu inconnu
+local rp,lb=C_Reputation,FACTION_STANDING_LABEL6 local REACT=4 C_Reputation={GetFactionDataByID=function(f) assert(f==576) return {name="Grumegueules",reaction=REACT} end} FACTION_STANDING_LABEL6="Honoré"
+X[915]={"INVTYPE_CHEST",4,2,63} X[916]={"INVTYPE_CHEST",4,2,64} X[917]={"INVTYPE_CHEST",4,2,65}
+PixelHubGear={build="t3",items={[915]="0;8;2;0|V1:71|R:576=6",[916]="0;8;2;0|B:79=500=Gros=9",[917]="0;8;2;0|Q:9007"},npcs={c71="Bob;5;5;0;H|1:100,100",c77="Perdu;5;5;0;H"},quests={[9007]="Où;6;4;H;0;;c77;"},instances={[79]="0;0;0;r"}}
+F.levels[0].sc.OnClick() for i=1,60 do F.sc.OnUpdate(F,1) end assert(rows()=="917,916,915",rows()) assert(from(915):find("Honoré : Grumegueules"),from(915)) assert(from(916):find("Raid : ") and from(916):find("lieu inconnu"),from(916)) assert(from(917):find("lieu inconnu"),from(917)) WENT=nil go(916) go(917) assert(not WENT) go(915) assert(WENT)
+REACT=6 F.levels[0].sc.OnClick() for i=1,60 do F.sc.OnUpdate(F,1) end assert(rows()=="915,917,916" and not from(915):find("Honoré"),rows()) C_Reputation,FACTION_STANDING_LABEL6=rp,lb C_QuestLog.IsOnQuest=onq
+F:Hide() PixelHubGear=real WORN.player[5]=wp for k,v in pairs(save) do C_Item[k]=v end C_Item.RequestLoadItemDataByID=save.RequestLoadItemDataByID C_QuestLog.IsQuestFlaggedCompleted,NS.PlayerWorld,NS.ToWorld,NS.GuideTo,GetMoney=qd,pw,tw,gt,MONEY fire("PLAYER_EQUIPMENT_CHANGED") flush() end
+-- page de réglage et arrêt
+NS.ShowModule("gear") local function press(t) for _,f in ipairs(frames) do if f.text==t and f.parent and rawget(f.parent,"Label") then f.parent.sc.OnClick(f.parent) return end end error("bouton "..t) end press("Survie") assert(PixelHubDB.gear["Arthus Pixeltest"]==3) TIPLINK=ring3 TIPF(GameTooltip,{id=1}) assert(said:find("Survie")) press("Automatique") assert(PixelHubDB.gear["Arthus Pixeltest"]==nil) flush() TIPLINK=nil
+NS.SetEnabled(NS.byKey.gear,false) for i,b in ipairs(CCB.btn) do for _,f in ipairs(frames) do if f.parent==b then assert(not f.shown) end end end assert(L(good,nil,true)==nil) NS.SetEnabled(NS.byKey.gear,true) flush()
+C_Item.GetItemInfo,C_Item.GetItemInfoInstant,C_Container.GetContainerItemInfo,C_Container.GetContainerNumSlots,UnitNameUnmodified,GetTime,GameTooltip.AddDoubleLine=gi,gii,ci,ns_,ic,gt,TK CCB.shown=false WORN,PARTY=nil,nil GetNumGroupMembers=function() return 0 end UnitClass=function() return 'Chasseur','HUNTER' end end
+-- page des sons
+SND={} fire("AUCTION_HOUSE_SHOW_FORMATTED_NOTIFICATION",2,"x",1) assert(not SND.LOOT_WINDOW_COIN_SOUND) fire("AUCTION_HOUSE_SHOW_FORMATTED_NOTIFICATION",4,"x",1) assert(SND.LOOT_WINDOW_COIN_SOUND)
+do local function press(t) for _,f in ipairs(frames) do if f.text==t and f.parent and rawget(f.parent,"Label") and f.parent.parent and f.parent.parent.tunes then f.parent.sc.OnClick(f.parent) return end end error("bouton "..t) end
+NS.ShowSounds("loot") local N for _,f in ipairs(frames) do if rawget(f,"tunes") then N=f end end assert(PixelHubFrame.shown and N.shown and N.moment=="loot") local P=PlaySound local last PlaySound=function(i) last=i P(i) end
+for _,t in ipairs(NS.TUNES) do last=nil press(t[2]) assert(PixelHubDB.tunes.loot==t[1] and (last~=nil)==(t[3]~=nil),t[2]) end press("Légendaire") assert(N.moments.loot.sub.text=="Légendaire") press("Mettre ce son partout") for _,m in ipairs(NS.MOMENTS) do assert(PixelHubDB.tunes[m.key]=="legend") end N.moments.arrive.sc.OnClick(N.moments.arrive) press("Quête finie") assert(PixelHubDB.tunes.arrive=="quest" and PixelHubDB.tunes.go=="legend") press("Remettre les sons d'origine") assert(next(PixelHubDB.tunes)==nil and NS.TuneOf("arrive")[1]=="world") PixelHubDB.tunes.go="disparu" assert(NS.TuneOf("go")[1]=="ping") PixelHubDB.tunes.go=nil PlaySound=P
+NS.ShowModule("gear") assert(not N.shown) NS.ShowModule("path") PixelHubFrame:Hide() end
+-- bilan
+for _,n in ipairs({"AuctionHouseFrame","ProfessionsFrame","ClassTrainerFrame","InspectFrame","GossipFrame","QuestFrame"}) do if type(_G[n])=="table" and rawget(_G[n],"TitleContainer")==nil then _G[n].TitleContainer=false end end
+do local R=NS.Report local W=GetMoney flush() assert(NS.Active("report")) for _,t in ipairs(T or {}) do end
+assert(R.Number("--")==0 and R.Number("493 (Kalimdor)")==493 and R.Number("1 234")==1234 and R.Number("1\194\1602 34")==1234 and R.Number(secret)==nil and R.Number("")==nil)
+assert(R.Number("1 234|TInterface\\MoneyFrame\\UI-GoldIcon:0|t 27|TInterface\\MoneyFrame\\UI-SilverIcon:0|t 5|TInterface\\MoneyFrame\\UI-CopperIcon:0|t",true)==12342705)
+assert(R.Number("7|A:coin-silver:0|a",true)==700)
+PixelHubDB.report=nil for k in pairs(PixelHubDB) do end
+-- compteurs et progrès
+local TM=time NOW=864000 time=function() return NOW end STAT[107]="100" STAT[98]="10"
+R.Store() local c=R.Mine() c.values={} c.marks={} c.gold={} c.life={} c.best={} c.seen=nil local store=R.Store() store.chars={["Player-1-A"]=c} store.runs={} PixelHubDB.report=store
+R.Capture() assert(c.values.kills==100 and R.Gain(c,"kills",0)==0) STAT[107]="130" R.Capture() assert(R.Gain(c,"kills",0)==30 and #c.marks==1) NOW=NOW+86400 STAT[107]="150" R.Capture() assert(R.Gain(c,"kills",0)==0 and R.Gain(c,"kills",6)==50,R.Gain(c,"kills",6)) STAT[107]=secret R.Capture() assert(c.values.kills==150) STAT[107]="150"
+-- or
+local M=1000 local gt=GetTime local clock=5000 GetTime=function() return clock end GetMoney=function() return M end local function pay(d) M=M+d fire("PLAYER_MONEY") end
+fire("PLAYER_ENTERING_WORLD") local g=function() return R.Gold(c,0) end
+pay(30) assert(g().plus.loot==30) fire("QUEST_TURNED_IN",1,0,30) assert(g().plus.loot==0 and g().plus.quest==30) clock=clock+9 fire("QUEST_TURNED_IN",1,0,40) pay(45) assert(g().plus.quest==70 and g().plus.loot==5)
+clock=clock+9 fire("MERCHANT_CLOSED") clock=clock+9 fire("TAXIMAP_OPENED") fire("TAXIMAP_CLOSED") pay(-20) assert(g().minus.fly==20) clock=clock+9 pay(-3) assert(g().minus.other==3)
+local sh=shift shift=true fire("MERCHANT_SHOW") shift=sh pay(12) pay(-7) RepairAllItems() pay(-100) assert(g().plus.sell==12 and g().minus.buy==7 and g().minus.repair==100,g().minus.repair) RepairAllItems() pay(-60) assert(g().minus.repair==200 and g().plus.sell==52) fire("MERCHANT_CLOSED") clock=clock+9
+fire("MAIL_SHOW") INVOICE="seller" local B=BOX BOX={{m=80,c=0,it={}}} local w=WALLET TakeInboxMoney(1) BOX=B WALLET=w INVOICE=nil
+fire("MAIL_CLOSED") clock=clock+9
+assert(g().gained-g().spent==M-1000,g().gained-g().spent)
+-- combats : hors donjon, puis donjon
+DM[0]={[0]={SRC("Arthus","HUNTER",500,true),SRC("Brak","WARRIOR",300)}} DM[1]=DM[0] assert(R.Pump()) assert(c.life.damage==500 and c.best.damage==50 and #store.runs==0) assert(R.Pump() and c.life.damage==500)
+INST="Mortemines" STAT[63570]="0" fire("PLAYER_ENTERING_WORLD") flush() fire("DAMAGE_METER_RESET")
+DM[0]={[0]={SRC("Arthus","HUNTER",200,true),SRC("Brak","WARRIOR",900)},[9]={SRC("Brak","WARRIOR",0),SRC("Brak","WARRIOR",0)},[2]={SRC("Sel","PRIEST",400)}} fire("PLAYER_REGEN_ENABLED") combat=true flush() assert(c.life.damage==500) combat=false fire("PLAYER_REGEN_ENABLED") flush()
+local run=store.runs[#store.runs] assert(run.place=="Mortemines" and run.players.Brak.damage==900 and run.players.Brak.dead==2 and c.life.damage==700 and R.People(run)==3 and run.time==60,run.time)
+DM[0][0][1]=SRC("Arthus","HUNTER",250,true) DM[0][0][2]=SRC("x","WARRIOR",950) DM[0][0][2].name=secret assert(not R.Pump()) DM[0][0][2]=SRC("Brak","WARRIOR",950) assert(R.Pump() and run.players.Arthus.damage==250 and run.players.Brak.damage==950)
+C_AddOns.IsAddOnLoaded=function(n) return n~="Podium" end local P,played=PlaySound PlaySound=function(i) played=i return P(i) end fire("ENCOUNTER_END",1,"Edwin",1,5,1) STAT[63570]="1" flush() flush() assert(run.done and run.bosses==1 and run.shown and PixelHubPodiumFrame.shown) local PS for _,x in ipairs(frames) do if x.sc.OnUpdate and x.parent and x.parent.parent==PixelHubPodiumFrame then PS=x end end PS.sc.OnUpdate(PS,1) assert(not played) for i=1,200 do PS.sc.OnUpdate(PS,.1) end assert(played) do local asked=0 local n0=0 local meta=getmetatable(PS) local old=meta.SetCreature meta.SetCreature=function(m,id) assert(id) asked=asked+1 end local C0=NS.Alliance SlashCmdList.PIXELHUB("bilan test") assert(asked==4,asked) flush() assert(asked==8,asked) for _,x in ipairs(frames) do if x.ty=="PlayerModel" and x.sc.OnAnimFinished then x.sc.OnModelLoaded(x) end end flush() flush() assert(asked==8,asked) meta.SetCreature=old end for _,x in ipairs(frames) do if x.ty=="PlayerModel" and x.sc.OnAnimFinished then x.sc.OnModelLoaded(x) for i=1,5 do x.sc.OnAnimFinished(x) end end end
+DM[0][0][2]=SRC("Brak","WARRIOR",990) R.Pump() assert(#store.runs==1 and run.players.Brak.damage==990) INST=nil fire("PLAYER_ENTERING_WORLD") flush() INST="Mortemines" fire("PLAYER_ENTERING_WORLD") flush() assert(#store.runs==2) assert(R.Order(run,"damage")[1].name=="Brak") INST=nil PlaySound=P
+-- fenêtre : toutes les pages
+SlashCmdList.PIXELHUB("bilan") assert(PixelHubReportFrame.shown) for _,w in ipairs({"or","combats","donjons","héros"}) do SlashCmdList.PIXELHUB("bilan "..w) assert(PixelHubReportFrame.shown) end SlashCmdList.PIXELHUB("bilan or")
+local function hit(n) for _,f in ipairs(frames) do if f.ty=="Button" and f.sc.OnClick then for _,x in ipairs(frames) do if x.parent==f and x.text==n then return f.sc.OnClick(f,"LeftButton") end end end end error(n) end
+hit("30 jours") SlashCmdList.PIXELHUB("bilan combats") combat=true R.Changed() combat=false hit("Depuis la remise à zéro") SlashCmdList.PIXELHUB("bilan donjons") hit("Boss de fin") hit("Mes passages") SlashCmdList.PIXELHUB("bilan test") C_CVar.SetCVar("damageMeterEnabled","0") SlashCmdList.PIXELHUB("bilan combats") C_CVar.SetCVar("damageMeterEnabled","1") 
+-- un autre joueur
+local ue=UnitExists UnitExists=function() return true end CMPS[107]="77" SlashCmdList.PIXELHUB("bilan cible") assert(ASKED=="target") fire("INSPECT_ACHIEVEMENT_READY","autre") assert(ASKED) fire("INSPECT_ACHIEVEMENT_READY","Player-1-B") assert(not ASKED and store.chars["Player-1-B"].values.kills==77 and not store.chars["Player-1-B"].own) hit("Revenir à moi") UnitExists=ue flush()
+SlashCmdList.PIXELHUB("bilan héros") hit("Joueurs regardés")
+PixelHubReportFrame:Hide() PixelHubPodiumFrame:Hide() store.imported=nil ForeverIRSDB={characters={["Player-1-Z"]={snapshots={{name="Lok",classFile="HUNTER",level=13,own=true,at=5,values={kills={number=487}}}}},["Player-1-A"]={snapshots={{values={kills={number=1}}}}}}} R.Start() assert(store.chars["Player-1-Z"].values.kills==487 and c.values.kills==150) flush()
+time=TM GetTime=gt GetMoney=W end
+-- diagnostic
+function clockadd() end VoiceOver={DM={Slow=function(self,a) VoiceOver.Leaf() return a,nil,3 end},Leaf=function() end,_G=_G} OLD=VoiceOver.DM.Slow SlashCmdList.PIXELHUB("rec") assert(VoiceOver.DM.Slow~=OLD) local r1,r2,r3=VoiceOver.DM:Slow(7) assert(r1==7 and r2==nil and r3==3) local rec for _,f in ipairs(frames) do if f.sc.OnUpdate and f.shown and not f.name and f.parent==nil then rec=rec or f end end
+rec.sc.OnUpdate(rec,.01) fire("GOSSIP_SHOW") for i=1,1300 do if not rec.shown then break end spike=(i==301) and 400 or 1 rec.sc.OnUpdate(rec,i==300 and 0.45 or 1/60) end
+assert(not rec.shown) local ok for _,f in ipairs(frames) do if type(f.text)=="string" and f.text:find("en cause") then ok=f.text end end print(ok) assert(ok) local L=PixelHubDB.lastRecording print("REC",L.worst,L.addons[1],L.spikes[1],L.marks[1]) print(L.functions[1],L.functions[2]) assert(VoiceOver.DM.Slow==OLD and #L.functions==2) assert(L.worst:find("dont 400") and #L.spikes==1 and L.marks[1]:find("dialogue ouvert"))
+-- /ph conso
+UpdateAddOnMemoryUsage=function() end GetAddOnMemoryUsage=function(n) return n=="PixelHub" and 3000 or 500 end GetFramerate=GetFramerate or function() return 100 end SlashCmdList.PIXELHUB("conso") assert(PixelHubDB.usage and PixelHubDB.usage.version==NS.version and PixelHubDB.usage.average:find("ms"),"conso")
+SlashCmdList.PIXELHUB("reset")
+''')
+# conflits + réglages conservés
+lua.execute('ADDONS[#ADDONS+1]={"MBB","|cff00ff00MinimapButtonButton|r"} ADDONS[#ADDONS+1]={"FMove","Forever Move"} ADDONS[#ADDONS+1]={"NeededThings","Needed Things"}  for i=#frames,1,-1 do if frames[i].sc.OnEvent then table.remove(frames,i) end end')
+lua.execute('PixelHubDB.tunes=nil PixelHubDB.modules.gear.tune="Forgé" PixelHubDB.modules.loot.sound=false')
+boot()
+lua.execute('fire("PLAYER_LOGIN") assert(PixelHubDB.tunes.gear=="forged" and PixelHubDB.tunes.loot=="none" and PixelHubDB.modules.loot.sound==nil) assert(not NS.Active("minimap") and not NS.Active("windows") and NS.Active("invites") and NS.Active("loot")) for _,m in ipairs(NS.modules) do NS.ShowModule(m.key) end print("TOUT OK")')

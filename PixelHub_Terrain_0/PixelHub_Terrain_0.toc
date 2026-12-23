@@ -1,0 +1,40 @@
+## Interface: 16001
+## Title: |cffffd100Pixel-Hub|r: terrain, Eastern Kingdoms
+## Title-frFR: |cffffd100Pixel-Hub|r : terrain, Royaumes de l'est
+## Notes: Walking route data. Loaded only when a route is requested there.
+## Notes-frFR: Données des trajets à pied. Chargé seulement quand un trajet y est demandé.
+## Author: Cillian Berragan (cjber), integrated into Pixel-Hub
+## Version: 0.5.0
+## X-License: GPL-3.0-or-later
+## IconTexture: Interface\Icons\INV_Misc_Map_01
+## LoadOnDemand: 1
+## Dependencies: PixelHub_Terrain
+
+Nav0.lua
+Nav0_1.lua
+Nav0_2.lua
+Nav0_3.lua
+Nav0_4.lua
+Nav0_5.lua
+Nav0_6.lua
+Nav0_7.lua
+Nav0_8.lua
+Nav0_9.lua
+Nav0_10.lua
+Nav0_11.lua
+Nav0_12.lua
+Nav0_13.lua
+Nav0_14.lua
+Nav0_15.lua
+Nav0_16.lua
+Nav0_17.lua
+Nav0_18.lua
+Nav0_19.lua
+Nav0_20.lua
+Nav0_21.lua
+Nav0_22.lua
+Nav0_23.lua
+Nav0_24.lua
+Nav0_25.lua
+Nav0_26.lua
+Roads0.lua

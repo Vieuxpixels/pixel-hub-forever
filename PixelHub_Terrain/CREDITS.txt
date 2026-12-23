@@ -1,0 +1,11 @@
+PixelHub_Terrain: Pixel-Hub's walking engine
+============================================
+The Engine folder and the Nav and Roads data (sorted by continent in PixelHub_Terrain_0 and PixelHub_Terrain_1) come from
+Shortest Path Forever, by Cillian Berragan (cjber): https://github.com/cjber/shortest-path-forever
+Copied version: revision 434a450, on 2026-12-22.
+Changes: the global terrain table was renamed PixelHubTerrainData, and road data was sorted by continent and compressed (2026-12-23).
+
+Part of the engine and of the road data comes from Polestar, by Fitz: https://github.com/fitzforge/polestar
+The terrain was computed with TrinityCore tools and Recast/Detour.
+
+Licence: GPL-3.0-or-later (LICENSE.txt). Pixel-Hub, which embeds this engine, is distributed under the same licence.

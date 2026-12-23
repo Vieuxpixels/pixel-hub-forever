@@ -1,0 +1,29 @@
+name: Bug report / Signaler un bug
+description: Something is wrong with Pixel-Hub Forever (English or French)
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened? / Que s'est-il passé ?
+      description: What you were doing, and what you expected instead.
+    validations:
+      required: true
+  - type: textarea
+    id: error
+    attributes:
+      label: Error text / Texte de l'erreur
+      description: In game, open /ph errors, click the line and copy it.
+      render: text
+  - type: input
+    id: version
+    attributes:
+      label: Pixel-Hub version (bottom left of the hub)
+      placeholder: 0.34.0
+    validations:
+      required: true
+  - type: input
+    id: who
+    attributes:
+      label: Faction, class, level, game language
+      placeholder: Alliance, mage, 14, English

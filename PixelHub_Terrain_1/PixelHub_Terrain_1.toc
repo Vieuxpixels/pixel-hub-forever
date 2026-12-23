@@ -1,0 +1,46 @@
+## Interface: 16001
+## Title: |cffffd100Pixel-Hub|r: terrain, Kalimdor
+## Title-frFR: |cffffd100Pixel-Hub|r : terrain, Kalimdor
+## Notes: Walking route data. Loaded only when a route is requested there.
+## Notes-frFR: Données des trajets à pied. Chargé seulement quand un trajet y est demandé.
+## Author: Cillian Berragan (cjber), integrated into Pixel-Hub
+## Version: 0.5.0
+## X-License: GPL-3.0-or-later
+## IconTexture: Interface\Icons\INV_Misc_Map_01
+## LoadOnDemand: 1
+## Dependencies: PixelHub_Terrain
+
+Nav1.lua
+Nav1_1.lua
+Nav1_2.lua
+Nav1_3.lua
+Nav1_4.lua
+Nav1_5.lua
+Nav1_6.lua
+Nav1_7.lua
+Nav1_8.lua
+Nav1_9.lua
+Nav1_10.lua
+Nav1_11.lua
+Nav1_12.lua
+Nav1_13.lua
+Nav1_14.lua
+Nav1_15.lua
+Nav1_16.lua
+Nav1_17.lua
+Nav1_18.lua
+Nav1_19.lua
+Nav1_20.lua
+Nav1_21.lua
+Nav1_22.lua
+Nav1_23.lua
+Nav1_24.lua
+Nav1_25.lua
+Nav1_26.lua
+Nav1_27.lua
+Nav1_28.lua
+Nav1_29.lua
+Nav1_30.lua
+Nav1_31.lua
+Nav1_32.lua
+Roads1.lua

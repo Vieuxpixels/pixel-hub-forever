@@ -1,0 +1,13 @@
+## Interface: 16001
+## Title: |cffffd100Pixel-Hub|r: errors
+## Title-frFR: |cffffd100Pixel-Hub|r : erreurs
+## Notes: Catches addon errors for the Error log module. The "!" in the name makes it load before the others.
+## Notes-frFR: Relève les erreurs des addons pour le module Journal d'erreurs. Le « ! » du nom le fait charger avant les autres.
+## Author: Vieuxpixels
+## Version: 1.0.0
+## IconTexture: Interface\Icons\INV_Misc_Book_11
+## X-License: GPL-3.0-or-later
+## SavedVariables: PixelHubErrorsDB
+## LoadSavedVariablesFirst: 1
+
+Capture.lua

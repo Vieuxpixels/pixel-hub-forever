@@ -1,0 +1,14 @@
+## Interface: 16001
+## Title: |cffffd100Pixel-Hub|r: resources
+## Title-frFR: |cffffd100Pixel-Hub|r : ressources
+## Notes: Where to find crafting materials, and recipes. Loaded when the Resources or Auction house module needs it.
+## Notes-frFR: Où trouver et comment fabriquer chaque objet de métier. Chargé à la première recherche du module Ressources.
+## Author: data from ForeverDB (Fatedfr and contributors), extracted for Pixel-Hub
+## Version: 2026.12.22
+## X-License: GPL-3.0-or-later
+## IconTexture: Interface\Icons\INV_Misc_Pelt_Wolf_01
+## LoadOnDemand: 1
+## Dependencies: PixelHub
+
+Data.lua
+Names_frFR.lua

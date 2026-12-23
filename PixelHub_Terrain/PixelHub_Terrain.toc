@@ -1,0 +1,21 @@
+## Interface: 16001
+## Title: |cffffd100Pixel-Hub|r: terrain
+## Title-frFR: |cffffd100Pixel-Hub|r : terrain
+## Notes: Walking engine of the Path module. Loaded only when a route is requested.
+## Notes-frFR: Relevé de terrain et moteur de marche du module Chemin. Chargé seulement si ce module est actif.
+## Author: Cillian Berragan (cjber), integrated into Pixel-Hub
+## Version: 0.5.0
+## X-License: GPL-3.0-or-later
+## IconTexture: Interface\Icons\INV_Misc_Map_01
+## LoadOnDemand: 1
+## Dependencies: PixelHub
+
+Data.lua
+Nav\Nav2991.lua
+Nav\Nav2991_1.lua
+Roads2991.lua
+Engine\PathCeiling.lua
+Engine\PathGrid.lua
+Engine\Path.lua
+Engine\PathJobs.lua
+Terrain.lua

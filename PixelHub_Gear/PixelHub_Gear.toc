@@ -1,0 +1,14 @@
+## Interface: 16001
+## Title: |cffffd100Pixel-Hub|r: gear
+## Title-frFR: |cffffd100Pixel-Hub|r : équipement
+## Notes: Where to get every weapon and armor. Loaded when you open "My next items" (/ph items).
+## Notes-frFR: Où trouver chaque arme et armure. Chargé à l'ouverture de « Mes prochains objets » (/ph objets).
+## Author: data from ForeverDB and ForeverDB.net, extracted for Pixel-Hub
+## Version: 2026.12.23
+## X-License: GPL-3.0-or-later
+## IconTexture: Interface\Icons\INV_Chest_Plate06
+## LoadOnDemand: 1
+## Dependencies: PixelHub
+
+Data.lua
+Names_frFR.lua

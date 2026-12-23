@@ -1,3 +1,11 @@
+## 0.34.2
+
+- Walking routes: clicking a quest now switches the route to it right away. Before, a route started from the Items, Books or Resources window stayed in front of every quest
+- No more straight line of beads through a mountain when no walking route exists: only the arrow stays, and it says "as the crow flies"
+- You are told when a route stops before the target, or when the target is on another continent
+- Minimap beads now start at your arrow instead of running beside it
+- Items: a quest giver who can stand in two places is now looked for where your current quests send you
+
 ## 0.34.0 (first public beta)
 
 First version outside my own PC, so expect a few rough edges.

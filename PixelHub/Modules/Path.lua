@@ -13,7 +13,7 @@ local COLORS = { -- le jaune a sa propre image, les autres teintent la bille gri
 	{ key = "red", rgb = { 1, 0.32, 0.25 } }, { key = "purple", rgb = { 0.72, 0.45, 1 } },
 	{ key = "white", rgb = { 1, 1, 1 } },
 }
-local ARRIVED, STRAY = 12, 35 -- en yards
+local ARRIVED, STRAY, GAP = 12, 25, 15 -- en yards ; GAP : au-delà, le trajet s'arrête avant le but
 
 local goal                  -- { quest, title, map, x, y, continent, wx, wy, point }
 local route                 -- points { x, y } en yards ; nil = ligne droite
@@ -21,6 +21,7 @@ local waiting, retryAt = false, 0
 local world, mini           -- calques de dessin
 local OpenWorld             -- plus bas
 local marks = {}            -- tes points sur la carte
+local chosen                -- quête choisie d'un clic : elle passe devant les points, jusqu'à ce qu'on en suive une autre
 local status
 local hud                   -- petit cadre : flèche, distance, temps
 
@@ -95,6 +96,7 @@ local function AddPoint(map, x, y, title)
 		title = ("%s %.1f, %.1f"):format(info and info.name or "Point", x * 100, y * 100)
 	end
 	table.insert(list, { title = title, continent = continent, wx = wx, wy = wy })
+	chosen = nil
 	ns.Play("go")
 	ns.Print(#list == 1 and (L["cap sur « %s »."]):format(title) or (L["point %d ajouté : « %s »."]):format(#list, title))
 	PointsChanged()
@@ -110,8 +112,11 @@ function ns.GuideTo(title, continent, wx, wy)
 		if p.guide or p.continent == continent and Distance(p.wx, p.wy, wx, wy) < 5 then table.remove(list, i) end
 	end
 	table.insert(list, 1, { title = title, continent = continent, wx = wx, wy = wy, guide = true })
+	chosen = nil
 	ns.Play("go")
 	ns.Print((L["cap sur « %s »."]):format(title))
+	local here = Player()
+	if here and here ~= continent then ns.Print((L["« %s » est sur un autre continent."]):format(title)) end
 	PointsChanged()
 end
 
@@ -167,8 +172,27 @@ local function QuestPlace(quest)
 	return C_QuestLog.GetNextWaypoint(quest)
 end
 
+-- Parmi plusieurs endroits possibles d'un même personnage, celui où une de tes quêtes en cours t'envoie déjà.
+function ns.QuestSpot(spots)
+	local best, near = nil, 40
+	for i = 1, (C_QuestLog.GetNumQuestLogEntries()) do
+		local info = C_QuestLog.GetInfo(i)
+		if info and not info.isHeader and info.questID then
+			local map, x, y = QuestPlace(info.questID)
+			local continent, wx, wy
+			if map and x and y then continent, wx, wy = ToWorld(map, x, y) end
+			for _, s in ipairs(continent and spots or {}) do
+				local far = s.wx and s.continent == continent and Distance(s.wx, s.wy, wx, wy) or math.huge
+				if far < near then best, near = s, far end
+			end
+		end
+	end
+	return best
+end
+
 local function FindGoal()
-	local point = Points()[1]
+	if chosen and C_SuperTrack.GetSuperTrackedQuestID() ~= chosen then chosen = nil end
+	local point = not chosen and Points()[1]
 	if point then
 		return { quest = 0, point = point, title = point.title, continent = point.continent, wx = point.wx, wy = point.wy }
 	end
@@ -184,6 +208,14 @@ local function FindGoal()
 	if not title then return nil end
 	local continent, wx, wy
 	if map and x and y then continent, wx, wy = ToWorld(map, x, y) end
+	if quest and quest > 0 and continent and continent ~= Player() then
+		-- But sur un autre continent : le jeu connaît parfois l'étape à prendre ici (zeppelin, bateau, portail).
+		local m, a, b = C_QuestLog.GetNextWaypoint(quest)
+		if m and a and b then
+			local c, sx, sy = ToWorld(m, a, b)
+			if c and c == Player() then map, x, y, continent, wx, wy = m, a, b, c, sx, sy end
+		end
+	end
 	return { quest = quest or 0, title = title, map = map, x = x, y = y, continent = continent, wx = wx, wy = wy }
 end
 
@@ -207,10 +239,13 @@ end
 
 -- Aucun trajet trouvé : on réessaie de moins en moins souvent, ou dès que tu as bougé.
 local fails, failX, failY = 0, 0, 0
+local charted = false -- ce continent a un relevé de terrain
 local function RequestRoute(px, py)
 	local target = goal
 	if fails > 0 and Distance(px, py, failX, failY) > 80 then fails, retryAt = 0, 0 end
-	if waiting or GetTime() < retryAt or not PixelHubTerrain and InCombatLockdown() or not LoadTerrain(target.continent) then return end
+	if waiting or GetTime() < retryAt or not PixelHubTerrain and InCombatLockdown() then return end
+	charted = LoadTerrain(target.continent)
+	if not charted then return end
 	waiting, retryAt = true, GetTime() + 4
 	cancelSearch = PixelHubTerrain.Walk(target.continent, px, py, target.wx, target.wy, ns.Opt(KEY, "roads"), function(found)
 		cancelSearch, waiting = nil, false
@@ -218,6 +253,10 @@ local function RequestRoute(px, py)
 		if not found or #found < 2 then
 			fails, failX, failY = fails + 1, px, py
 			retryAt = GetTime() + math.min(60, 4 * 2 ^ fails)
+			if fails == 2 and not target.told then
+				target.told = true
+				ns.Print((L["aucun trajet à pied trouvé vers « %s » : la flèche donne la direction, à vol d'oiseau."]):format(target.title))
+			end
 			return
 		end
 		fails = 0
@@ -226,6 +265,13 @@ local function RequestRoute(px, py)
 		-- Distance de chaque point jusqu'à l'arrivée, comptée une seule fois.
 		points[#points].rest = 0
 		for i = #points - 1, 1, -1 do points[i].rest = points[i + 1].rest + Distance(points[i][1], points[i][2], points[i + 1][1], points[i + 1][2]) end
+		-- Le moteur s'arrête au plus près quand le but est hors d'atteinte (corniche, étage, bâtiment fermé).
+		local gap = Distance(points[#points][1], points[#points][2], target.wx, target.wy)
+		points.gap = gap > GAP and gap or 0
+		if points.gap > 0 and not target.told then
+			target.told = true
+			ns.Print((L["le trajet s'arrête à %d m de « %s » : la fin n'est pas accessible à pied d'après mon relevé."]):format(gap, target.title))
+		end
 		route = points
 	end)
 end
@@ -247,7 +293,7 @@ local function Remaining(px, py)
 	local points = { { px, py }, { bx, by } }
 	for i = at + 1, #route do table.insert(points, route[i]) end
 	local after = route[math.min(at + 1, #route)]
-	return points, best, best + Distance(bx, by, after[1], after[2]) + after.rest
+	return points, best, best + Distance(bx, by, after[1], after[2]) + after.rest + (route.gap or 0)
 end
 
 ---------------------------------------------------------------- billes
@@ -405,9 +451,34 @@ function ns.MiniView(px, py)
 	end
 end
 
-local function DrawMini(points, px, py)
+-- Le joueur court rarement pile sur le trajet : les billes partent de lui et le rejoignent en douceur, au lieu de défiler à côté.
+local function Join(points, length)
+	local p, b = points[1], points[2]
+	local ox, oy, reach = p[1] - b[1], p[2] - b[2], math.min(60, length * 0.7)
+	if not route or #points < 3 or reach < 6 or ox * ox + oy * oy < 1 then return points end
+	local out, done = { p }, 0
+	for i = 2, #points - 1 do
+		local a, c = points[i], points[i + 1]
+		local len = Distance(a[1], a[2], c[1], c[2])
+		local at = 0
+		while done + at < reach and at < len do
+			local t, k = at / len, 1 - (done + at) / reach
+			if done + at > 0 then table.insert(out, { a[1] + (c[1] - a[1]) * t + ox * k, a[2] + (c[2] - a[2]) * t + oy * k }) end
+			at = at + 6
+		end
+		done = done + len
+		if done >= reach or i == #points - 1 then
+			for j = i + 1, #points do table.insert(out, points[j]) end
+			return out
+		end
+	end
+	return out
+end
+
+local function DrawMini(points, px, py, length)
 	local half, Inside, Project = ns.MiniView(px, py)
 	if not half then return end
+	points = Join(points, length)
 	-- Seul le début du trajet tient sur la minicarte : inutile de convertir le reste.
 	local flat, length = {}, 0
 	for i, p in ipairs(points) do
@@ -469,12 +540,14 @@ local function DrawHud(points, px, py, length)
 	if hud.shown ~= goal or now - (hud.at or 0) >= 0.2 then
 		hud.shown, hud.at = goal, now
 		hud.title:SetText(goal.title)
-		hud.info:SetText(("|cffffd15c%d m|r   %s"):format(length, Clock(length / math.max(1, hud.speed))))
+		-- Sans trajet, seule la distance à vol d'oiseau est vraie : on le dit, et on n'annonce pas de temps.
+		hud.info:SetText(route and ("|cffffd15c%d m|r   %s"):format(length, Clock(length / math.max(1, hud.speed))) or (L["|cffffd15c%d m|r à vol d'oiseau"]):format(length))
 	end
 	local facing = ns.Readable(GetPlayerFacing())
 	hud.arrow:SetShown(facing ~= nil)
 	if facing then
 		local tx, ty = Ahead(points, 22)
+		if route and (route.gap or 0) > 0 and length - route.gap < 22 then tx, ty = goal.wx, goal.wy end -- au bout du trajet : le but lui-même
 		hud.arrow:SetRotation(math.atan2(ty - py, tx - px) - facing)
 	end
 	hud:Show()
@@ -537,8 +610,10 @@ local function Draw(_, elapsed)
 		reached = near and goal.point ~= nil
 		if continent == goal.continent and not near then
 			local points, _, length = Remaining(px, py)
-			if ns.Opt(KEY, "world") and view then DrawWorld(view, Project, points) end
-			if ns.Opt(KEY, "mini") and Minimap:IsVisible() then DrawMini(points, px, py) end
+			-- Pas de billes en ligne droite : elles te feraient courir dans une falaise. Sauf si le relevé de terrain manque.
+			local drawn = route or not charted
+			if drawn and ns.Opt(KEY, "world") and view then DrawWorld(view, Project, points) end
+			if drawn and ns.Opt(KEY, "mini") and Minimap:IsVisible() then DrawMini(points, px, py, length) end
 			if ns.Opt(KEY, "hud") then guided = true; DrawHud(points, px, py, length) end
 		end
 	end
@@ -615,6 +690,28 @@ ns.On("PLAYER_LOGIN", function()
 		end
 		SLASH_PIXELHUBWAY1 = "/way"
 		SlashCmdList.PIXELHUBWAY = ns.PointCommand
+	end)
+end)
+
+-- Cliquer sur une quête, c'est vouloir y aller : elle remplace le guidage en cours et passe devant tes points.
+-- Le jeu suit aussi une quête tout seul (acceptée, rendue, arrivée en jeu) : là, on ne touche à rien.
+local quiet = 0
+local function Quiet(seconds) quiet = math.max(quiet, GetTime() + seconds) end
+ns.On("QUEST_ACCEPTED", function() Quiet(1.5) end)
+ns.On("QUEST_TURNED_IN", function() Quiet(1.5) end)
+ns.On("PLAYER_ENTERING_WORLD", function() Quiet(5) end)
+hooksecurefunc(C_SuperTrack, "SetSuperTrackedQuestID", function(quest)
+	if not ns.db or not ns.Active(KEY) or not quest or quest <= 0 then return end
+	C_Timer.After(0.1, function()
+		if not ns.Active(KEY) or GetTime() < quiet or C_SuperTrack.GetSuperTrackedQuestID() ~= quest then return end
+		chosen = quest
+		local list = Points()
+		for i = #list, 1, -1 do
+			if list[i].guide then table.remove(list, i) end
+		end
+		Check()
+		if goal and not goal.wx then ns.Print((L["Le jeu ne donne pas l'emplacement de « %s »."]):format(goal.title))
+		elseif goal and Player() and goal.continent ~= Player() then ns.Print((L["« %s » est sur un autre continent."]):format(goal.title)) end
 	end)
 end)
 

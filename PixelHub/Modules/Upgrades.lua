@@ -79,6 +79,16 @@ local function Nearest(spots)
 	return best, far
 end
 
+-- Où aller pour cette source. Un donneur de quête peut exister à deux endroits, selon l'avancement de l'histoire.
+local function Target(s)
+	local best, far = Nearest(s.spots)
+	if s.kind == "Q" and #s.spots > 1 then
+		local known = ns.QuestSpot(s.spots)
+		if known and known ~= best then return known, select(2, Nearest({ known })) end
+	end
+	return best, far
+end
+
 local function Zone(map)
 	local info = C_Map.GetMapInfo(map)
 	return info and info.name or "?"
@@ -207,7 +217,7 @@ local function Sources(id, raw, level, skills)
 	if price and time() - seen < 7 * 86400 then Add({ kind = "H", ease = money >= price and 14 or 77, price = price, seen = seen }) end
 	for _, s in ipairs(out) do
 		-- Sur un autre continent : possible, mais seulement si rien de plus proche ne convient.
-		s.away = s.spots and s.spots[1] and select(2, Nearest(s.spots)) == math.huge or nil
+		s.away = s.spots and s.spots[1] and select(2, Target(s)) == math.huge or nil
 		if s.away then s.ease = s.ease + 30 end
 	end
 	table.sort(out, function(a, b) return a.ease < b.ease end)
@@ -231,7 +241,7 @@ end
 local function Describe(s)
 	local far = ""
 	if s.spots and s.spots[1] then
-		local spot, d = Nearest(s.spots)
+		local spot, d = Target(s)
 		s.spot = spot
 		far = "  " .. GREY .. Zone(spot.map) .. (d < math.huge and (", %d m"):format(d) or L[", loin d'ici"]) .. "|r"
 		if s.kind == "V" then s.title = spot.name end
@@ -349,7 +359,7 @@ local function Go(e)
 	if s.kind == "H" then return ns.AuctionFind(e.id, (C_Item.GetItemInfo(e.id))) end
 	if s.spots and not s.spots[1] then return ns.Print(L["je ne connais pas l'endroit exact, je ne peux pas t'y guider."]) end
 	if not s.spots then return ns.Print(L["cet objet se fabrique : pas de lieu où te guider."]) end
-	local spot = Nearest(s.spots)
+	local spot = Target(s)
 	if not spot.wx then return ns.Print(L["la carte de cette zone n'est pas encore prête, réessaie."]) end
 	ns.GuideTo(s.kind == "V" and spot.name or s.title, spot.continent, spot.wx, spot.wy)
 end

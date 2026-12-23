@@ -3,7 +3,7 @@
 ## Notes: One modular hub instead of a dozen addons: auction house, gear upgrades, walking routes, fishing, mail, loot rolls, books, resources, graphics, reports and more. /ph
 ## Notes-frFR: Hub maison modulaire : diagnostic des ralentissements, vendeur, minicarte, fenêtres, invitations, niveau, chemin, courrier, sorts, pêche, quêtes inédites, graphismes, erreurs, ressources, hôtel des ventes, livres, butin, équipement, objets, bilan. /ph
 ## Author: Vieuxpixels
-## Version: 0.34.0
+## Version: 0.34.2
 ## IconTexture: Interface\AddOns\PixelHub\logo
 ## SavedVariables: PixelHubDB
 ## LoadSavedVariablesFirst: 1

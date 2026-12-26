@@ -74,6 +74,24 @@ for i, v in r["prices"].items():
     a, b = map(int, v.split(";"))
     if a and b > a: no("revente plus chère que l'achat", i, v)
 
+u = tables("PixelHub_Uses", "PixelHubUses")
+for i, raw in u["items"].items():
+    for p in raw.split("|"):
+        if not re.fullmatch(r"q:\d+(,\d+)*|s:\d+|r:\d+/\d+/\d+/\d+(,\d+/\d+/\d+/\d+)*", p): no("utilité illisible", i, p[:60]); continue
+        if p[0] in "qs":
+            for q in p[2:].split(","):
+                if q not in u["quests"]: no("quête d'un objet absente", i, q)
+for q, raw in u["quests"].items():
+    if not re.fullmatch(r"[^;]+;\d+;\d+;[AH]?;\d+;p?e?;(\d+/\d+)?", raw): no("quête illisible pour le tri", q, raw)
+count = 0
+for line, raw in u["recipes"].items():
+    for one in raw.split(";"):
+        count += 1
+        m = re.fullmatch(r"\d+/\d+/(\d+)/(\d+)/(\d+)/\d*/\d+\*\d+(\+\d+\*\d+)*", one)
+        if not m: no("recette illisible", line, one)
+        elif re.match(r"(1259342|1244432)/\d+/\d+/\d+/\d+/\d", one): no("recette de Forever sans source connue, donnée comme acquise", line, one)
+        elif not int(m[2]) < int(m[3]): no("couleurs de recette impossibles", line, one)
+
 weights = re.findall(r'\["(\w+/\w+)"\] = \{(.*?)\}', open(os.path.join(ROOT, "PixelHub", "Modules", "GearWeights.lua"), encoding="utf8").read())
 for spec, body in weights:
     for stat, values in re.findall(r'(\w+) = "([^"]*)"', body):
@@ -82,7 +100,7 @@ for spec, body in weights:
 if len(weights) < 27: no("trop peu de données", "poids", len(weights))
 
 # Les seuils évitent aussi une fabrication à moitié vide.
-for name, table, least in (("objets", g["items"], 12000), ("quêtes", g["quests"], 1000), ("personnages", g["npcs"], 2000), ("ressources", r["items"], 4000), ("créatures", r["npcs"], 3000)):
+for name, table, least in (("objets", g["items"], 12000), ("quêtes", g["quests"], 1000), ("personnages", g["npcs"], 2000), ("ressources", r["items"], 4000), ("créatures", r["npcs"], 3000), ("utilités", u["items"], 2500), ("quêtes du tri", u["quests"], 2000), ("recettes", range(count), 1800)):
     if len(table) < least: no("trop peu de données", name, len(table))
 for rule, l in sorted(bad.items()): print("%s : %d, par exemple %s" % (rule, len(l), " / ".join(l[:4])))
 print("DONNÉES EN DÉFAUT" if bad else "DONNÉES OK : %d objets, %d quêtes, %d personnages, %d ressources" % (len(g["items"]), len(g["quests"]), len(g["npcs"]), len(r["items"])))

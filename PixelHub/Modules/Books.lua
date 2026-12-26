@@ -98,6 +98,13 @@ local function State(b)
 	return Mine()[b.item] and "bags" or "missing"
 end
 
+-- Pour le tri des sacs : l'état d'un livre d'après son numéro d'objet, ou nil si ce n'en est pas un.
+function ns.BookState(item)
+	for _, b in ipairs(BOOKS) do
+		if b.item == item then return State(b) end
+	end
+end
+
 local function Counts()
 	local n = { missing = 0, bags = 0, done = 0 }
 	for _, b in ipairs(BOOKS) do

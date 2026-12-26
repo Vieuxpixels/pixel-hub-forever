@@ -8,7 +8,8 @@ One hub instead of a pile of addons, for World of Warcraft: Forever (client 1.60
 | --- | --- |
 | ![Hub, Horde side](.github/images/horde.jpg) | ![Hub, Alliance side](.github/images/alliance.jpg) |
 | ![My next items](.github/images/items.jpg) | ![Dungeon podium](.github/images/podium.jpg) |
-| ![Gathering album, in French](.github/images/album.jpg) | |
+| ![Gathering album, in French](.github/images/album.jpg) | ![Bag sorting, in French](.github/images/bags.jpg) |
+| ![Secrets](.github/images/secrets.jpg) | |
 
 ## Install
 
@@ -23,7 +24,7 @@ Open an [issue](../../issues/new/choose), in English or French. The Error log mo
 | Folder | What it does |
 | --- | --- |
 | `PixelHub` | The addon itself, one file per module in `Modules` |
-| `PixelHub_Gear`, `PixelHub_Resources` | Where items and materials come from, loaded when needed |
+| `PixelHub_Gear`, `PixelHub_Resources`, `PixelHub_Uses` | Where items and materials come from, and what they are for, loaded when needed |
 | `PixelHub_Terrain`, `_0`, `_1` | The walking engine and its map data, one folder per continent |
 | `!PixelHub_Errors` | Catches addon errors for the Error log |
 

@@ -62,7 +62,9 @@ local function Need(unit)
 		if kind == LINE.QuestTitle then
 			mine = true
 		elseif kind == LINE.QuestPlayer then
-			mine = ns.Readable(line.leftText) == UnitName("player")
+			-- Prénom seul, ou suivi du nom de famille.
+			local who, first = strtrim(ns.Readable(line.leftText) or ""), ns.Readable((UnitNameUnmodified("player"))) or "?"
+			mine = who == UnitName("player") or who:match("^[^%s%-]+") == first
 		elseif kind == LINE.QuestObjective and mine then
 			local text = ns.Readable(line.leftText)
 			if text and (not canaccessvalue or canaccessvalue(line.completed)) and not line.completed then

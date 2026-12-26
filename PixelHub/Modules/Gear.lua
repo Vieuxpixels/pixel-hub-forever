@@ -92,6 +92,8 @@ local RATING = { crit = 14, hit = 10, haste = 10, exp = 10, dodge = 12, parry = 
 -- « Équipé : augmente vos chances d'infliger un coup critique de 1% » : le texte affiché fait foi, il n'est pas toujours dans les statistiques.
 -- Ces mots suivent la langue du jeu, pas celle choisie pour Pixel-Hub.
 local FR = ns.client == "fr"
+-- Le jeu français écrit « Equipé : », sans accent : on part de son propre texte.
+local ON_EQUIP = (ITEM_SPELL_TRIGGER_ONEQUIP or (FR and "Equipé" or "Equip")):lower():gsub("[%s\194\160:]+$", "")
 local LINES = FR and { { "critique", "crit" }, { "toucher", "hit" }, { "expertise", "exp" }, { "hâte", "haste" }, { "esquive", "dodge" }, { "parade", "parry" }, { "parer", "parry" }, { "bloquer", "blockr" } }
 	or { { "critical", "crit" }, { "hit", "hit" }, { "expertise", "exp" }, { "haste", "haste" }, { "dodge", "dodge" }, { "parry", "parry" }, { "block", "blockr" } }
 local function FromText(link)
@@ -101,7 +103,7 @@ local function FromText(link)
 		local text = ns.Readable(line.leftText)
 		text = type(text) == "string" and text:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""):lower()
 		-- Seulement les effets permanents : ni « Utiliser », ni bonus temporaire, ni bonus d'ensemble.
-		if text and (text:find(FR and "^équipé" or "^equip") or FR and text:find("^Équipé") or text:find("^%+")) and not text:find(" sec") then
+		if text and (text:sub(1, #ON_EQUIP) == ON_EQUIP or text:find("^%+")) and not text:find(" sec") then
 			local digits = text:match("(%d+[.,]?%d*)%s*%%") or text:match("(%d+[.,]?%d*)\194\160%%")
 			local amount = digits and tonumber((digits:gsub(",", ".")))
 			for _, l in ipairs(amount and LINES or {}) do
@@ -371,6 +373,8 @@ local function BagFrames()
 	for i = 1, 13 do if _G["ContainerFrame" .. i] then table.insert(list, _G["ContainerFrame" .. i]) end end
 	return list
 end
+
+ns.BagFrames = BagFrames
 
 local function MarkAll()
 	for _, frame in ipairs(BagFrames()) do if frame:IsShown() then Mark(frame) end end

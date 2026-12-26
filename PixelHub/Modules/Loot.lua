@@ -214,6 +214,10 @@ end
 ---------------------------------------------------------------- source 2 : les lignes du chat
 -- Les phrases du jeu (dans ta langue) deviennent des motifs. « self » : la phrase parle de toi. Les plus précises d'abord.
 local PHRASES = {
+	-- Annonces abrégées, avec le jet : avant les autres, sinon « (Besoin - 54) » finirait dans le nom du joueur.
+	{ "LOOT_ROLL_YOU_WON_NO_SPAM_NEED", "won", NEED, true }, { "LOOT_ROLL_YOU_WON_NO_SPAM_NEED_OFF_SPEC", "won", OFF, true }, { "LOOT_ROLL_YOU_WON_NO_SPAM_GREED", "won", GREED, true },
+	{ "LOOT_ROLL_YOU_WON_NO_SPAM_DE", "won", GREED, true }, { "LOOT_ROLL_WON_NO_SPAM_NEED", "won", NEED }, { "LOOT_ROLL_WON_NO_SPAM_NEED_OFF_SPEC", "won", OFF },
+	{ "LOOT_ROLL_WON_NO_SPAM_GREED", "won", GREED }, { "LOOT_ROLL_WON_NO_SPAM_DE", "won", GREED },
 	{ "LOOT_ROLL_YOU_WON", "won", nil, true }, { "LOOT_ROLL_WON", "won" }, { "LOOT_ROLL_ALL_PASSED", "passed" },
 	{ "LOOT_ROLL_NEED_SELF", "pick", NEED, true }, { "LOOT_ROLL_GREED_SELF", "pick", GREED, true }, { "LOOT_ROLL_TRANSMOG_SELF", "pick", GREED, true },
 	{ "LOOT_ROLL_DISENCHANT_SELF", "pick", GREED, true }, { "LOOT_ROLL_PASSED_SELF_AUTO", "pick", PASS, true }, { "LOOT_ROLL_PASSED_SELF", "pick", PASS, true },

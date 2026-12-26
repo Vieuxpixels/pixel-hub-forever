@@ -46,6 +46,7 @@ function M.Changed()
 	wipe(gold)
 	if M.OnChange then M.OnChange() end
 	if ns.UpgradesChanged then ns.UpgradesChanged() end
+	if ns.SortChanged then ns.SortChanged() end
 end
 
 local function Day(t) return math.floor(t / 86400) end
@@ -449,6 +450,8 @@ local function Known(spell)
 	local ok, info = pcall(C_TradeSkillUI.GetRecipeInfo, spell)
 	return ok and info and info.learned
 end
+
+M.Learned = Known
 
 local function Yield(spell)
 	local ok, info = pcall(C_TradeSkillUI.GetRecipeSchematic, spell, false)

@@ -14,6 +14,8 @@ Stat weights (Modules/GearWeights.lua) are the median of four public sources, re
 4. Priority tables of https://wowhandbook.com (values only)
 The statistic numbers of the Report module come from Forever IRS - MIT, Copyright (c) 2026 Forever IRS contributors (same licence text).
 Library books (Modules/Books.lua): titles, quests and positions from ForeverDB, see PixelHub_Resources/CREDITS.txt.
+Item uses, quest titles and recipes (PixelHub_Uses): ForeverDB, GPL-3.0, see PixelHub_Resources/CREDITS.txt.
+Secrets (Modules/Secrets.lua): quests, items and positions from ForeverDB; the steps were found by the community and documented among others by Forever Secrets (Loyftwa). Texts written for Pixel-Hub.
 Boat, zeppelin, airship and tram stops (Modules/TravelData.lua): positions from OpenMap - MIT, Copyright (c) 2026 OpenMap contributors (same licence text as below). Quest places in the same file: ForeverDB, GPL-3.0, see PixelHub_Resources/CREDITS.txt.
 The walking engine and terrain have their own CREDITS.txt in PixelHub_Terrain.
 

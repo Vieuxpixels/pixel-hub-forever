@@ -71,7 +71,15 @@ local function IsPole(id)
 	return class == 2 and sub == 20
 end
 
-local REQUIRES = (ITEM_MIN_SKILL or L["Requiert %s (%d)"]):match("^[^%%]+")
+-- La ligne « Requires Fishing (75) » change d'ordre selon la langue : « Pêche (75) requis » en français.
+local requires
+local function IsCondition(text)
+	if not requires then
+		requires = (ITEM_MIN_SKILL or L["Requiert %s (%d)"]):gsub("%%%d*%$?s", "\1"):gsub("%%%d*%$?d", "\2")
+		requires = "^" .. requires:gsub("[%^%$%(%)%%%.%[%]%*%+%-%?]", "%%%0"):gsub("\1", ".+"):gsub("\2", "%%d+")
+	end
+	return text:find(requires) ~= nil
+end
 local ON_USE = ITEM_SPELL_TRIGGER_ONUSE or L["Utilise :"]
 
 -- « Équipé : Pêche augmentée de 5 », « Pêche +2 » -> 5, 2. Les conditions et les effets à utiliser ne comptent pas.
@@ -79,7 +87,7 @@ local function Bonus(tooltip)
 	local best = 0
 	for _, line in ipairs(tooltip and tooltip.lines or {}) do
 		local text = ns.Readable(line.leftText)
-		if text and text:lower():find(FISHING:lower(), 1, true) and text:sub(1, #REQUIRES) ~= REQUIRES
+		if text and text:lower():find(FISHING:lower(), 1, true) and not IsCondition(text)
 			and text:sub(1, #ON_USE) ~= ON_USE then
 			best = math.max(best, tonumber(text:match("%d+")) or 0)
 		end

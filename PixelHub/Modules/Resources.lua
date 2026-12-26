@@ -661,10 +661,12 @@ local function Open()
 	if window:IsShown() then window.Refresh() else window:Show() end
 end
 
+-- craft : ouvrir sur l'onglet Fabrication, pour le module Métiers.
 -- Pour l'hôtel des ventes : ouvrir la fiche d'un objet, ou guider vers sa meilleure source dans une zone.
-function ns.ResourceShow(id)
+function ns.ResourceShow(id, craft)
 	if not ns.Active(KEY) then return ns.Print(L["le module Ressources n'est pas actif."]) end
 	if not Show(id) then return ns.Print(L["je ne connais aucun endroit où trouver cet objet."]) end
+	if craft and #found.craft > 0 then view = "craft" end
 	wipe(trail)
 	Open()
 end

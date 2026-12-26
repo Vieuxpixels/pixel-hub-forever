@@ -3,7 +3,7 @@ local ADDON, ns = ...
 local L = ns.L
 
 ns.modules, ns.byKey = {}, {}
-ns.version = "0.35.0"
+ns.version = "0.36.0"
 ns.author = "Vieuxpixels"
 ns.home = "https://github.com/Vieuxpixels/pixel-hub-forever"
 ns.born, ns.updated = "2026-12-22", "2026-12-26" -- première version, et date de celle-ci (page À propos) : à changer à chaque version
@@ -133,7 +133,7 @@ end)
 ---------------------------------------------------------------- commandes
 SLASH_PIXELHUB1, SLASH_PIXELHUB2 = "/ph", "/pixelhub"
 -- Les commandes marchent dans les deux langues.
-local ENGLISH = { usage = "conso", buttons = "boutons", fishing = "peche", herbarium = "album", books = "livres", book = "livres", loot = "butin", report = "bilan", items = "objets", item = "objets",
+local ENGLISH = { usage = "conso", buttons = "boutons", fishing = "peche", herbarium = "album", sort = "tri", crafts = "metiers", professions = "metiers", bags = "tri", books = "livres", book = "livres", loot = "butin", report = "bilan", items = "objets", item = "objets",
 	gear = "stuff", errors = "erreurs", graphics = "image", find = "trouver", ah = "hv", look = "habit", about = "apropos" }
 SlashCmdList.PIXELHUB = function(msg)
 	local raw = strtrim(msg or ""):gsub("^%a+", function(word) return ENGLISH[word:lower()] end)
@@ -148,6 +148,12 @@ SlashCmdList.PIXELHUB = function(msg)
 		ns.FishingCommand()
 	elseif msg == "livres" or msg == "livre" then
 		ns.BooksCommand()
+	elseif msg == "tri" or msg == "sacs" then
+		ns.SortCommand()
+	elseif msg == "metiers" or msg == "métiers" or msg == "metier" then
+		ns.CraftsCommand()
+	elseif msg == "secrets" or msg == "secret" then
+		ns.SecretsCommand()
 	elseif msg == "album" or msg == "herbier" then
 		ns.AlbumCommand()
 	elseif msg:match("^butin") then

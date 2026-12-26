@@ -1,6 +1,6 @@
 I like addons, but I got tired of having a pile of them that all look different, update at different times and argue over the same corner of the screen. So I started replacing mine one by one with something I'd actually enjoy opening. That became Pixel-Hub Forever.
 
-Type **/ph** and you get one window with 24 modules. Switch off the ones you don't care about and they stop running. All of it shares the same look, and you can pick another color if you like.
+Type **/ph** and you get one window with 27 modules. Switch off the ones you don't care about and they stop running. All of it shares the same look, and you can pick another color if you like.
 
 It also dresses up for your faction: red and leather for the Horde, blue and steel for the Alliance.
 
@@ -23,6 +23,10 @@ It also dresses up for your faction: red and leather for the Horde, blue and ste
 
 ![Gathering album, in French](https://raw.githubusercontent.com/Vieuxpixels/pixel-hub-forever/main/.github/images/album.jpg)
 
+**Cleaning my bags.** Every item gets an answer, keep, vendor, auction house or throw away, and the reason why: a quest you are on, a profession, better gear than yours, or just junk. Selling takes one click at a merchant, 12 items at a time, so you can buy it all back. When it isn't sure, it says so and leaves it to you.
+
+![Bag sorting, in French](https://raw.githubusercontent.com/Vieuxpixels/pixel-hub-forever/main/.github/images/bags.jpg)
+
 **Fishing with one key.** The same key casts and reels in. Your weapons come back if something attacks you.
 
 **The dungeon podium.** Completely useless, my favourite part. Finish a dungeon and your group gets a podium with fireworks, plus a few awards nobody asked for, like "Standing in the fire".
@@ -32,6 +36,8 @@ It also dresses up for your faction: red and leather for the Horde, blue and ste
 ## And the rest
 
 - Quest targets: a small sword or pouch next to the health bar of enemies your quests need, with how many are left
+- Professions: the cheapest way to level a crafting profession, with the shopping list
+- Secrets: the hidden quest chains of Forever, step by step, with guidance
 - Mail: take everything in one click, attach by item type, keep your alts at hand
 - Loot rolls: who picked what, who won, and what the item is worth to you
 - Gear: green arrows in your bags, comparisons in tooltips
@@ -67,9 +73,9 @@ None of this would exist without people who share their work: ForeverDB, Forever
 
 ## En français
 
-J'en avais assez d'empiler des addons qui ne se ressemblent pas. J'ai donc remplacé les miens un par un, et c'est devenu Pixel-Hub Forever : une seule fenêtre, 24 modules, et on coupe ceux qui ne servent pas.
+J'en avais assez d'empiler des addons qui ne se ressemblent pas. J'ai donc remplacé les miens un par un, et c'est devenu Pixel-Hub Forever : une seule fenêtre, 27 modules, et on coupe ceux qui ne servent pas.
 
-Hôtel des ventes avec historique des prix, prochains objets à aller chercher, trajets qui suivent les routes (et prennent le bateau, le zeppelin ou le tram quand il le faut), balises dessinées au-dessus des plantes et des filons, album de récolte à compléter, pêche à une touche, courrier, jets de butin, métiers, livres de bibliothèque, bilan de personnage, et un podium avec feux d'artifice à la fin des donjons (oui, c'est inutile, et c'est ce que je préfère).
+Hôtel des ventes avec historique des prix, prochains objets à aller chercher, trajets qui suivent les routes (et prennent le bateau, le zeppelin ou le tram quand il le faut), balises dessinées au-dessus des plantes et des filons, album de récolte à compléter, tri des sacs avec la raison de chaque avis, chemin le moins cher pour monter un métier, suites secrètes pas à pas, pêche à une touche, courrier, jets de butin, livres de bibliothèque, bilan de personnage, et un podium avec feux d'artifice à la fin des donjons (oui, c'est inutile, et c'est ce que je préfère).
 
 L'habillage suit votre faction, Horde ou Alliance. L'addon est entièrement en français sur un client français. Tapez **/ph** pour commencer.
 

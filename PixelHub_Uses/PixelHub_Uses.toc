@@ -1,0 +1,14 @@
+## Interface: 16001
+## Title: |cffffd100Pixel-Hub|r: item uses
+## Title-frFR: |cffffd100Pixel-Hub|r : utilité des objets
+## Notes: Which quests and professions need each item. Loaded by the Bag sorting module.
+## Notes-frFR: Quelles quêtes et quels métiers demandent chaque objet. Chargé par le module Tri des sacs.
+## Author: data from ForeverDB (Fatedfr and contributors), extracted for Pixel-Hub
+## Version: 2026.12.25
+## X-License: GPL-3.0-or-later
+## IconTexture: Interface\Icons\INV_Misc_Bag_10
+## LoadOnDemand: 1
+## Dependencies: PixelHub
+
+Data.lua
+Names_frFR.lua

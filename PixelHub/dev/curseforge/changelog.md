@@ -1,3 +1,18 @@
+## 0.36.0
+
+- New module, Bag sorting: every item gets an answer (keep, sell to a merchant, sell at the auction house, throw away) and the reason, in the tooltip and in a window. It looks at your quests, professions, gear and auction prices. Selling takes one click at a merchant, 12 items at a time so you can buy everything back. Nothing is ever destroyed for you, and when it isn't sure it says so
+- New module, Secrets: the sleeping bag, Mason's treasure, the Traveler's Symbols and Eluvi'tor, step by step, with guidance. Steps you have already done check themselves
+- New module, Professions: the cheapest way to level a crafting profession, with how many of each recipe, the cost, and the missing reagents sent to your shopping list. Click a recipe to see what it needs. Open the profession once so it knows your recipes
+- If you use Keep or Toss, Forever Secrets or SkillUp Forever, the matching module stays paused until you turn them off
+
+Fixed:
+
+- Fishing did nothing but throw an error when your pole was in your bags, on French and a few other clients
+- Gear: crit, hit, haste and similar bonuses written on items were not counted on French clients
+- Loot: short winner messages ("Name (Need - 54) won") now give the right name and roll
+
+Still needs more real use: bag sorting on high-level characters (tell me if an answer looks wrong), a few Secrets steps I could not check, and dungeon loot rolls.
+
 ## 0.35.0
 
 - New module, Quest targets: a medallion next to the health bar of every enemy your quests need. A sword means kill it, a pouch means loot it, and the number is how many you have left. Three styles, three sizes

@@ -1,3 +1,17 @@
+## 0.35.0
+
+- New module, Quest targets: a medallion next to the health bar of every enemy your quests need. A sword means kill it, a pouch means loot it, and the number is how many you have left. Three styles, three sizes
+- New module, Beacons: a glowing drawing above the nearest herb, vein, chest, skinnable beast, mailbox or quest object, colored by how likely the skill-up is. 82 drawings, one for each herb and each kind of vein
+- The frame around it follows your character's race (8 races), or the holiday of the moment (8 holidays), or the one you pick. Pointer, drawing style, size and height can be changed too
+- Herb, ore and fishing spots on the map and the minimap
+- New module, Gathering album: a collection of herbs, ore, leather, fish and treasures to complete, with totals, zones, and what your session is worth per hour. If you use FallenGlow, keep it on for one login and your counts come along
+- Walking routes show up much faster: a rough line on the map right away, the first real stretch right after, and the rest gets worked out while you run
+- Routes can now include a boat, a zeppelin, the Deeprun Tram or a Thunder Bluff lift, when your target is on another continent or when it beats walking
+- Dungeon quests lead you to the dungeon entrance, and quests the game gives no location for are looked up in ForeverDB
+- Large windows now have an outline in your faction's color (or in the theme you picked)
+
+Still needs more real use: boat and zeppelin trips, dungeon loot rolls and the podium. If a route sends you to the wrong place, tell me the quest and where you were standing.
+
 ## 0.34.2
 
 - Walking routes: clicking a quest now switches the route to it right away. Before, a route started from the Items, Books or Resources window stayed in front of every quest

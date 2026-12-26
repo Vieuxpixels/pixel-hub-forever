@@ -1,7 +1,11 @@
 Pixel-Hub credits
 =================
 Pixel-Hub is distributed under GPL-3.0-or-later (LICENSE.txt). It is an unofficial fan project, not affiliated with Blizzard Entertainment.
-Illustrations, icons and sounds are read from your own game client; none are shipped with the addon.
+Copyright (C) 2026 Vieuxpixels, for everything not credited to someone else below. Code and drawings are under the same licence.
+The name "Pixel-Hub Forever" and its logo identify this project. The licence covers the files, not the right to publish a modified version under this name or logo (GPL section 7e): please give your version its own.
+Loading screen art, icons and sounds are read from your own game client; none are shipped with the addon.
+The drawings in img/ (herbs, ore, frames, pointers) were made for Pixel-Hub Forever by its own script, dev/make_beacons.py.
+Herb, ore and fishing spots (Modules/BeaconData.lua): ForeverDB, GPL-3.0, see PixelHub_Resources/CREDITS.txt.
 
 Stat weights (Modules/GearWeights.lua) are the median of four public sources, read on 2026-12-23:
 1. Data from ForeverDB.net (https://foreverdb.net) - GPL-3.0 with an attribution term (section 7(b)), build 1.60.1.71542
@@ -10,6 +14,7 @@ Stat weights (Modules/GearWeights.lua) are the median of four public sources, re
 4. Priority tables of https://wowhandbook.com (values only)
 The statistic numbers of the Report module come from Forever IRS - MIT, Copyright (c) 2026 Forever IRS contributors (same licence text).
 Library books (Modules/Books.lua): titles, quests and positions from ForeverDB, see PixelHub_Resources/CREDITS.txt.
+Boat, zeppelin, airship and tram stops (Modules/TravelData.lua): positions from OpenMap - MIT, Copyright (c) 2026 OpenMap contributors (same licence text as below). Quest places in the same file: ForeverDB, GPL-3.0, see PixelHub_Resources/CREDITS.txt.
 The walking engine and terrain have their own CREDITS.txt in PixelHub_Terrain.
 
 --- WoWSims Forever ---

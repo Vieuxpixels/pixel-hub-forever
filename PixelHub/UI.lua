@@ -122,7 +122,7 @@ end
 
 local function Outline(frame, inset, color, alpha)
 	for _, side in ipairs({ "TOP", "BOTTOM", "LEFT", "RIGHT" }) do
-		local t = color == C.bronze and Tinted(frame, "BORDER", 0, { 0.52, alpha })
+		local t = (color == C.bronze or color == C.gold) and Tinted(frame, "BORDER", 0, { color == C.gold and 1 or 0.52, alpha })
 			or Flat(frame, "BORDER", 0, { color[1], color[2], color[3], alpha })
 		if side == "TOP" or side == "BOTTOM" then
 			local y = side == "TOP" and -inset or inset
@@ -176,6 +176,13 @@ function ns.Skin(frame, gems, alpha)
 			metal:SetPoint("BOTTOMRIGHT", 7, -7)
 			metal:EnableMouse(false)
 			NineSliceUtil.ApplyLayoutByName(metal, "Dialog")
+			-- Contour à la couleur du thème (rouge Horde, bleu Alliance), le même que Pixel-UI : métal teinté et trait vif.
+			local pieces = { metal:GetRegions() }
+			for _, piece in ipairs(pieces) do piece:SetDesaturated(true) end
+			Themed(function()
+				for _, piece in ipairs(pieces) do piece:SetVertexColor(C.gold[1] * 0.9 + 0.1, C.gold[2] * 0.9 + 0.1, C.gold[3] * 0.9 + 0.1) end
+			end)
+			Outline(frame, 2, C.gold, 0.75)
 			return
 		end
 		Outline(frame, 5, C.bronze, 0.35)
@@ -346,6 +353,8 @@ ns.MOMENTS = {
 	{ key = "book", name = L["Je trouve un livre"], default = "rune", module = "books" },
 	{ key = "go", name = L["Je choisis une destination"], default = "ping", module = "path" },
 	{ key = "arrive", name = L["J'arrive à destination"], default = "world", module = "path" },
+	{ key = "beacon", name = L["Une plante, un filon ou un coffre est tout près"], default = "ping", module = "beacons" },
+	{ key = "album", name = L["Une nouveauté entre dans l'album"], default = "recipe", module = "album" },
 	{ key = "podium", name = L["Mon groupe finit un donjon"], default = "cheers", module = "report" },
 }
 -- L'amélioration change avec la qualité de l'objet.
@@ -438,6 +447,57 @@ function ns.Check(parent, label, get, set)
 end
 
 -- Curseur. Changed(part, dropped) reçoit la position (0 à 1) pendant le glissement, puis au lâcher.
+-- Une ligne de réglage à choix : un libellé, puis un bouton par choix ({ valeur, nom } ou { key =, name = }).
+function ns.Choices(parent, anchor, gap, label, list, get, set)
+	local text = ns.Text(parent, 13, C.text)
+	text:SetPoint("TOPLEFT", anchor, "BOTTOMLEFT", 0, gap)
+	text:SetText(label)
+	local buttons = {}
+	local function Show()
+		for _, b in ipairs(buttons) do b:SetAlpha(b.value == get() and 1 or 0.5) end
+	end
+	for i, choice in ipairs(list) do
+		local value = choice.key or choice[1]
+		local b = ns.Button(parent, choice.name or choice[2], 110, function()
+			set(value)
+			Show()
+		end)
+		b.value = value
+		b:SetPoint("LEFT", text, "LEFT", 130 + (i - 1) * 118, 0)
+		buttons[i] = b
+	end
+	Show()
+	return text
+end
+
+-- Réglage à liste : un libellé, une flèche de chaque côté du choix en cours. list : { { valeur, nom }, ... }.
+function ns.Picker(parent, label, list, get, set)
+	local row = CreateFrame("Frame", nil, parent)
+	row:SetSize(470, 28)
+	local text = ns.Text(row, 13, C.text)
+	text:SetPoint("LEFT")
+	text:SetText(label)
+	local name = ns.Text(row, 13, C.gold, "CENTER")
+	name:SetPoint("CENTER", row, "LEFT", 300, 0)
+	local function Index()
+		for i, choice in ipairs(list) do
+			if choice[1] == get() then return i end
+		end
+		return 1
+	end
+	function row.Update() name:SetText(list[Index()][2]) end
+	for step = -1, 1, 2 do
+		local b = ns.Button(row, step < 0 and "<" or ">", 30, function()
+			set(list[(Index() - 1 + step) % #list + 1][1])
+			row.Update()
+		end)
+		b:SetPoint("CENTER", row, "LEFT", 300 + step * 122, 0)
+		b.step = step
+	end
+	row.Update()
+	return row
+end
+
 function ns.Slider(parent, width, Changed)
 	local bar = CreateFrame("Button", nil, parent)
 	bar:SetSize(width, 18)
@@ -743,6 +803,9 @@ local PAINTINGS = {
 	spells = { "LoadScreen_MageArtifact", 16 / 9, 0.335, 0.77, 0.35, 0.5, 1 },
 	fishing = { "LoadScreenBlackFathomDeeps", 4 / 3, 0.255, 0.78, 0.1, 0.5, 1 },
 	newquests = { "Camelot160\\Main\\LoadScreen_Camelot_ZephrasIsle", 16 / 9, 0.16, 0.83, 0.7, 0.45, 0.8 },
+	questmobs = { "LoadScreenRaid", 4 / 3, 0.25, 0.775, 0.75, 0.35, 1 },
+	album = { "LoadScreenHyjal", 4 / 3, 0.25, 0.775, 0.6, 0.45, 1 },
+	beacons = { "LoadScreenEnviroment", 4 / 3, 0.25, 0.775, 0.5, 0.5, 1 },
 	graphics = { "Expansion09\\Main\\LoadScreen_EmeraldDreamZone", 16 / 9, 0.16, 0.83, 0.35, 0.4, 0.9 },
 	errors = { "LoadScreenNaxxramas", 4 / 3, 0.25, 0.79, 0, 0.3, 1 },
 	resources = { "Camelot160\\Main\\LoadScreen_Camelot_Excavation", 16 / 9, 0.16, 0.83, 0.8, 0.7, 0.9 },
@@ -1085,7 +1148,7 @@ local function BuildNoise()
 	desc:SetText(L["Choisis un moment, puis clique sur un son : il se joue et devient le tien, sur tous tes personnages. Le son de montée de niveau, lui, vient du jeu."])
 	local arts = { gear = { "gear", "INV_Chest_Plate06" }, offer = { "vendor", "INV_Misc_Bag_08" }, loot = { "loot", "INV_Misc_Dice_01" },
 		sold = { "auction", "INV_Misc_Coin_01" }, book = { "books", "INV_Misc_Book_09" }, go = { "path", "Ability_Rogue_Sprint" }, arrive = { "minimap", "INV_Misc_Map_01" },
-		podium = { "report", "Achievement_BG_winWSG" } }
+		beacon = { "beacons", "INV_Misc_Flower_02" }, album = { "album", "INV_Misc_Book_11" }, podium = { "report", "Achievement_BG_winWSG" } }
 	noise.moments, noise.tunes = {}, {}
 	for i, m in ipairs(ns.MOMENTS) do
 		local tab = ns.PictureTab(noise, (PAGE_WIDTH - 10) / 2, 46, arts[m.key][1], arts[m.key][2], m.name, function()
@@ -1096,7 +1159,8 @@ local function BuildNoise()
 		noise.moments[m.key] = tab
 	end
 	local heading = ns.Text(noise, 14)
-	heading:SetPoint("TOPLEFT", 0, -302)
+	local below = -94 - math.ceil(#ns.MOMENTS / 2) * 52
+	heading:SetPoint("TOPLEFT", 0, below)
 	local w = (PAGE_WIDTH - 18) / 4
 	for i, t in ipairs(ns.TUNES) do
 		local b = ns.Button(noise, t[2], w, function()
@@ -1106,7 +1170,7 @@ local function BuildNoise()
 			noise.Refresh()
 		end)
 		b:SetHeight(24)
-		b:SetPoint("TOPLEFT", (i - 1) % 4 * (w + 6), -324 - math.floor((i - 1) / 4) * 28)
+		b:SetPoint("TOPLEFT", (i - 1) % 4 * (w + 6), below - 22 - math.floor((i - 1) / 4) * 28)
 		noise.tunes[t[1]] = b
 	end
 	noise.all = ns.Button(noise, L["Mettre ce son partout"], 200, function()
@@ -1116,7 +1180,7 @@ local function BuildNoise()
 		ns.Play(noise.moment, 3)
 		noise.Refresh()
 	end)
-	noise.all:SetPoint("TOPLEFT", 0, -560)
+	noise.all:SetPoint("TOPLEFT", 0, below - 258)
 	noise.reset = ns.Button(noise, L["Remettre les sons d'origine"], 220, function()
 		ns.db.tunes = {}
 		noise.Refresh()

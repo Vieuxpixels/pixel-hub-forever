@@ -7,6 +7,7 @@ local WIDTH, HEIGHT, HOLD, FADE = 640, 250, 12, 0.8
 local STAR = "Interface\\Cooldown\\star4"
 local LEVEL_UP_SOUND = 888 -- joué pour l'aperçu seulement : le jeu s'en charge à un vrai niveau
 local CHEER, DANCE = 68, 69
+local ROOM = 1.4
 local card
 
 ---------------------------------------------------------------- temps passé au niveau
@@ -192,8 +193,9 @@ local function Build()
 	card:SetSize(WIDTH, HEIGHT)
 	card:SetFrameStrata("FULLSCREEN_DIALOG") -- devant toutes les fenêtres, hub compris
 	ns.Movable(card, "levelup", "CENTER", 0, 20)
+	card:SetClampRectInsets(0, 0, 80, 0) -- le personnage dépasse au-dessus de la carte : sa tête reste à l'écran
 
-	card.shade = Band(card, "BACKGROUND", HEIGHT, { 0.01, 0.01, 0.025 }, 0.88, 0.62)
+	card.shade = Band(card, "BACKGROUND", HEIGHT, { 0.01, 0.01, 0.025 }, 0.97, 0.62) -- l'annonce du jeu passe derrière : elle se lisait au travers
 	card.shade:SetPoint("CENTER")
 	card.top = Band(card, "ARTWORK", 2, C.gold, 1, 0.3)
 	card.top:SetPoint("CENTER", card, "TOP")
@@ -214,10 +216,14 @@ local function Build()
 
 	-- Ton personnage en 3D : il acclame, puis danse.
 	local model = CreateFrame("PlayerModel", nil, card)
-	model:SetSize(230, 320)
-	model:SetPoint("BOTTOM", card, "BOTTOMLEFT", 105, 2)
+	-- Cadre plus haut que le personnage et caméra reculée d'autant : même taille, mais un saut n'est plus coupé.
+	model:SetSize(230 * ROOM, 320 * ROOM)
+	model:SetPoint("CENTER", card, "BOTTOMLEFT", 105, 162)
 	model:SetFrameLevel(card:GetFrameLevel() + 4)
-	model:SetScript("OnModelLoaded", function(self) self:SetAnimation(CHEER) end)
+	model:SetScript("OnModelLoaded", function(self)
+		self:SetCamDistanceScale(ROOM)
+		self:SetAnimation(CHEER)
+	end)
 	model:SetScript("OnAnimFinished", function(self)
 		self:SetAnimation(ns.Opt(KEY, "dance") and DANCE or CHEER)
 	end)
@@ -245,6 +251,9 @@ local function Build()
 		line.label:SetPoint("LEFT")
 		line.value = ns.Text(line, 14, C.good, "RIGHT")
 		line.value:SetPoint("RIGHT")
+		-- Le total a sa propre colonne : il reste aligné, que le gain ait un ou trois chiffres.
+		line.total = ns.Text(line, 14, nil, "RIGHT")
+		line.total:SetPoint("RIGHT", -46, 0)
 		line.x, line.y = 215, -64 - (i - 1) * 21
 		card.lines[i] = line
 	end
@@ -331,7 +340,8 @@ local function Animate(self, elapsed)
 			local gained = math.floor(s.gain * EaseOut((t - 0.7 - i * 0.14) / 0.7) + 0.5)
 			if gained ~= line.shown then
 				line.shown = gained
-				line.value:SetText(s.before and ("|cffede8db%d|r   +%d"):format(s.before + gained, gained) or ("+%d"):format(gained))
+				line.value:SetText(("+%d"):format(gained))
+				line.total:SetText(s.before and ("%d"):format(s.before + gained) or "")
 			end
 		end
 	end
@@ -380,7 +390,7 @@ local function Celebrate(level, gains, seconds, preview)
 		end
 	end
 	card.spellTitle:SetText(title)
-	card.hint:SetText(hint or "")
+	card.hint:SetText(((hint or ""):gsub(" ([:!?])", "\194\160%1"))) -- jamais un « : » seul en début de ligne
 	card.hint:ClearAllPoints()
 	local rowsOfIcons = math.ceil(math.min(#spells, #card.spells) / 4)
 	card.hint:SetPoint("TOPLEFT", 460, -90 - rowsOfIcons * 41)

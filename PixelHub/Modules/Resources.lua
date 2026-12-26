@@ -331,7 +331,8 @@ local function DrawSmall()
 			end
 		end
 	end
-	HideFrom(small, n + 1)
+	if n > 0 or small.used then HideFrom(small, n + 1) end
+	small.used = n > 0
 end
 
 local function StartDrawing()

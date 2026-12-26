@@ -8,6 +8,7 @@ One hub instead of a pile of addons, for World of Warcraft: Forever (client 1.60
 | --- | --- |
 | ![Hub, Horde side](.github/images/horde.jpg) | ![Hub, Alliance side](.github/images/alliance.jpg) |
 | ![My next items](.github/images/items.jpg) | ![Dungeon podium](.github/images/podium.jpg) |
+| ![Gathering album, in French](.github/images/album.jpg) | |
 
 ## Install
 
@@ -30,4 +31,4 @@ Comments in the code are in French. To test and build the zip: `pip install lupa
 
 ## Licence and credits
 
-GPL-3.0. Pixel-Hub relies on work shared by other people, listed in the `CREDITS.txt` file of each folder. Unofficial fan project, not affiliated with Blizzard Entertainment.
+GPL-3.0, code and drawings alike: reuse them if you like, keep the credits and the same licence. If you publish a modified version, please give it its own name and logo. Pixel-Hub relies on work shared by other people, listed in the `CREDITS.txt` file of each folder. Unofficial fan project, not affiliated with Blizzard Entertainment.

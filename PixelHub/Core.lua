@@ -3,10 +3,10 @@ local ADDON, ns = ...
 local L = ns.L
 
 ns.modules, ns.byKey = {}, {}
-ns.version = "0.34.2"
+ns.version = "0.35.0"
 ns.author = "Vieuxpixels"
 ns.home = "https://github.com/Vieuxpixels/pixel-hub-forever"
-ns.born, ns.updated = "2026-12-22", "2026-12-23" -- première version, et date de celle-ci (page À propos) : à changer à chaque version
+ns.born, ns.updated = "2026-12-22", "2026-12-26" -- première version, et date de celle-ci (page À propos) : à changer à chaque version
 
 -- « 2026-12-23 » s'écrit 23/12/2026 en français ; ailleurs on garde la forme internationale, sans ambiguïté.
 function ns.Date(iso)
@@ -133,7 +133,7 @@ end)
 ---------------------------------------------------------------- commandes
 SLASH_PIXELHUB1, SLASH_PIXELHUB2 = "/ph", "/pixelhub"
 -- Les commandes marchent dans les deux langues.
-local ENGLISH = { usage = "conso", buttons = "boutons", fishing = "peche", books = "livres", book = "livres", loot = "butin", report = "bilan", items = "objets", item = "objets",
+local ENGLISH = { usage = "conso", buttons = "boutons", fishing = "peche", herbarium = "album", books = "livres", book = "livres", loot = "butin", report = "bilan", items = "objets", item = "objets",
 	gear = "stuff", errors = "erreurs", graphics = "image", find = "trouver", ah = "hv", look = "habit", about = "apropos" }
 SlashCmdList.PIXELHUB = function(msg)
 	local raw = strtrim(msg or ""):gsub("^%a+", function(word) return ENGLISH[word:lower()] end)
@@ -148,6 +148,8 @@ SlashCmdList.PIXELHUB = function(msg)
 		ns.FishingCommand()
 	elseif msg == "livres" or msg == "livre" then
 		ns.BooksCommand()
+	elseif msg == "album" or msg == "herbier" then
+		ns.AlbumCommand()
 	elseif msg:match("^butin") then
 		ns.LootCommand(msg:sub(6))
 	elseif msg:match("^bilan") then

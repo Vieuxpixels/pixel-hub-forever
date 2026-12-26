@@ -19,7 +19,7 @@ body:
     id: version
     attributes:
       label: Pixel-Hub version (bottom left of the hub)
-      placeholder: 0.34.2
+      placeholder: 0.35.0
     validations:
       required: true
   - type: input

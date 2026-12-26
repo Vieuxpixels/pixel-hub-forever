@@ -3,7 +3,7 @@
 ## Notes: One modular hub instead of a dozen addons: auction house, gear upgrades, walking routes, fishing, mail, loot rolls, books, resources, graphics, reports and more. /ph
 ## Notes-frFR: Hub maison modulaire : diagnostic des ralentissements, vendeur, minicarte, fenêtres, invitations, niveau, chemin, courrier, sorts, pêche, quêtes inédites, graphismes, erreurs, ressources, hôtel des ventes, livres, butin, équipement, objets, bilan. /ph
 ## Author: Vieuxpixels
-## Version: 0.34.2
+## Version: 0.35.0
 ## IconTexture: Interface\AddOns\PixelHub\logo
 ## SavedVariables: PixelHubDB
 ## LoadSavedVariablesFirst: 1
@@ -23,16 +23,22 @@ Modules\Minimap.lua
 Modules\Windows.lua
 Modules\Invites.lua
 Modules\LevelUp.lua
+Modules\TravelData.lua
+Modules\Travel.lua
 Modules\Path.lua
 Modules\Mail.lua
 Modules\Spells.lua
 Modules\Fishing.lua
 Modules\VanillaQuests.lua
 Modules\NewQuests.lua
+Modules\QuestMobs.lua
+Modules\BeaconData.lua
+Modules\Beacons.lua
 Modules\Graphics.lua
 Modules\Errors.lua
 Modules\Resources.lua
 Modules\Market.lua
+Modules\Album.lua
 Modules\Auction.lua
 Modules\Books.lua
 Modules\Loot.lua

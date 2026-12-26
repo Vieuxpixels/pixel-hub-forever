@@ -1,6 +1,6 @@
 I like addons, but I got tired of having a pile of them that all look different, update at different times and argue over the same corner of the screen. So I started replacing mine one by one with something I'd actually enjoy opening. That became Pixel-Hub Forever.
 
-Type **/ph** and you get one window with 21 modules. Switch off the ones you don't care about and they stop running. All of it shares the same look, and you can pick another color if you like.
+Type **/ph** and you get one window with 24 modules. Switch off the ones you don't care about and they stop running. All of it shares the same look, and you can pick another color if you like.
 
 It also dresses up for your faction: red and leather for the Horde, blue and steel for the Alliance.
 
@@ -17,7 +17,11 @@ It also dresses up for your faction: red and leather for the Horde, blue and ste
 
 ![Auction house](ah)
 
-**Getting around.** Pick a quest or drop a point on the map, and a trail of beads follows the actual roads to it, on the map and the minimap.
+**Getting around.** Pick a quest or drop a point on the map, and a trail of beads follows the actual roads to it, on the map and the minimap. If a boat, a zeppelin or the tram is the better way, it takes you to the dock first. Dungeon quests lead to the entrance.
+
+**Gathering.** A glowing drawing floats above the nearest herb, vein, chest or skinnable beast, colored by how likely you are to get a skill point. I had 82 of them drawn for the addon. The frame follows your race, bones for the Undead, gears for Gnomes, and changes for the holidays. What you gather goes into an album you fill up over time, with your totals and what your session is worth.
+
+![Gathering album, in French](https://raw.githubusercontent.com/Vieuxpixels/pixel-hub-forever/main/.github/images/album.jpg)
 
 **Fishing with one key.** The same key casts and reels in. Your weapons come back if something attacks you.
 
@@ -27,6 +31,7 @@ It also dresses up for your faction: red and leather for the Horde, blue and ste
 
 ## And the rest
 
+- Quest targets: a small sword or pouch next to the health bar of enemies your quests need, with how many are left
 - Mail: take everything in one click, attach by item type, keep your alts at hand
 - Loot rolls: who picked what, who won, and what the item is worth to you
 - Gear: green arrows in your bags, comparisons in tooltips
@@ -38,12 +43,12 @@ It also dresses up for your faction: red and leather for the Horde, blue and ste
 
 ## Before you install
 
-This is a beta and I'd rather be upfront about it. I test it on two characters, a level 9 Horde paladin and a level 22 Alliance shaman. Other classes and high-level content should work, but I haven't been there yet. If something looks wrong on your side, please tell me.
+It's still a young addon and I'd rather be upfront about it. I test it on a few low-level characters, the main ones being a level 14 Horde hunter and a level 22 Alliance shaman. Other classes and high-level content should work, but I haven't been there yet. If something looks wrong on your side, please tell me.
 
 - Nothing sells, repairs, declines invites or touches your action bars until you turn it on yourself.
 - If you already run an addon I know does the same job (Auctionator, Postal and a few others), Pixel-Hub pauses its own module and says so.
 - The interface is in English or French. On any other client you get English.
-- The download is around 25 MB, mostly terrain for the walking routes. It only loads when you ask for a route, one continent at a time.
+- The download is around 30 MB, mostly terrain for the walking routes. It only loads when you ask for a route, one continent at a time.
 - I'm not a professional developer. I built this with a lot of help from an AI assistant and I check it in game. The code is [on GitHub](https://github.com/Vieuxpixels/pixel-hub-forever) if you want to look.
 
 ## Useful commands
@@ -62,10 +67,10 @@ None of this would exist without people who share their work: ForeverDB, Forever
 
 ## En français
 
-J'en avais assez d'empiler des addons qui ne se ressemblent pas. J'ai donc remplacé les miens un par un, et c'est devenu Pixel-Hub Forever : une seule fenêtre, 21 modules, et on coupe ceux qui ne servent pas.
+J'en avais assez d'empiler des addons qui ne se ressemblent pas. J'ai donc remplacé les miens un par un, et c'est devenu Pixel-Hub Forever : une seule fenêtre, 24 modules, et on coupe ceux qui ne servent pas.
 
-Hôtel des ventes avec historique des prix, prochains objets à aller chercher, trajets qui suivent les routes, pêche à une touche, courrier, jets de butin, métiers, livres de bibliothèque, bilan de personnage, et un podium avec feux d'artifice à la fin des donjons (oui, c'est inutile, et c'est ce que je préfère).
+Hôtel des ventes avec historique des prix, prochains objets à aller chercher, trajets qui suivent les routes (et prennent le bateau, le zeppelin ou le tram quand il le faut), balises dessinées au-dessus des plantes et des filons, album de récolte à compléter, pêche à une touche, courrier, jets de butin, métiers, livres de bibliothèque, bilan de personnage, et un podium avec feux d'artifice à la fin des donjons (oui, c'est inutile, et c'est ce que je préfère).
 
 L'habillage suit votre faction, Horde ou Alliance. L'addon est entièrement en français sur un client français. Tapez **/ph** pour commencer.
 
-C'est une bêta : je la teste sur deux personnages, un paladin de la Horde niveau 9 et un chaman de l'Alliance niveau 22. Les autres classes et le haut niveau restent à éprouver. Rien ne se vend, ne se répare ni ne se refuse tout seul tant que vous ne l'avez pas activé. Si quelque chose cloche, dites-le-moi en commentaire, en français sans problème.
+L'addon est encore jeune : je le teste sur quelques personnages de bas niveau, surtout un chasseur de la Horde niveau 14 et un chaman de l'Alliance niveau 22. Les autres classes et le haut niveau restent à éprouver. Rien ne se vend, ne se répare ni ne se refuse tout seul tant que vous ne l'avez pas activé. Si quelque chose cloche, dites-le-moi en commentaire, en français sans problème.

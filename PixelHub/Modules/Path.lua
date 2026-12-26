@@ -17,6 +17,7 @@ local ARRIVED, STRAY, GAP = 12, 25, 15 -- en yards ; GAP : au-delà, le trajet s
 
 local goal                  -- { quest, title, map, x, y, continent, wx, wy, point }
 local route                 -- points { x, y } en yards ; nil = ligne droite
+local sketch                -- esquisse du trajet, montrée sur la carte en attendant le vrai
 local waiting, retryAt = false, 0
 local world, mini           -- calques de dessin
 local OpenWorld             -- plus bas
@@ -81,7 +82,7 @@ local function Points()
 	return ns.db.points[me]
 end
 
-local Check -- plus bas
+local Check, Tell -- plus bas
 
 local function PointsChanged()
 	if ns.Active(KEY) then Check() end
@@ -115,9 +116,8 @@ function ns.GuideTo(title, continent, wx, wy)
 	chosen = nil
 	ns.Play("go")
 	ns.Print((L["cap sur « %s »."]):format(title))
-	local here = Player()
-	if here and here ~= continent then ns.Print((L["« %s » est sur un autre continent."]):format(title)) end
 	PointsChanged()
+	Tell()
 end
 
 local function RemovePoint(i)
@@ -190,6 +190,32 @@ function ns.QuestSpot(spots)
 	return best
 end
 
+-- Quête de donjon : le jeu ne donne pas d'endroit, mais elle est rangée sous le nom du donjon dans le journal. On guide vers l'entrée.
+-- instance = carte;x;y, tiré de PixelHub_Gear/Data.lua.
+local DOORS = {
+	[33] = "1421;0.4472;0.6777", [34] = "1429;0.1981;0.3555", [36] = "1436;0.3816;0.7748", [43] = "1413;0.4769;0.3498", [47] = "1413;0.4227;0.8987",
+	[48] = "1440;0.1650;0.1103", [70] = "1418;0.3521;0.1029", [90] = "1426;0.1767;0.3915", [109] = "1435;0.7730;0.3592", [129] = "1413;0.5091;0.9288",
+	[189] = "1420;0.8508;0.3138", [209] = "1446;0.3873;0.1990", [229] = "1428;0.3299;0.2517", [230] = "1427;0.2715;0.7248", [249] = "1445;0.5290;0.7771",
+	[289] = "1422;0.6905;0.7297", [329] = "1423;0.2609;0.1044", [349] = "1443;0.2910;0.6287", [389] = "1454;0.5296;0.4887", [429] = "1444;0.6204;0.3327",
+	[2959] = "1421;0.6960;0.4610", [2998] = "1437;0.2450;0.7340", [2999] = "1420;0.6330;0.6750", [3065] = "1455;0.7710;0.5130",
+}
+local function Plain(name)
+	return (name:lower():gsub("^les? ", ""):gsub("^la ", ""):gsub("^l['’]", ""):gsub("^the ", ""))
+end
+local function Door(quest)
+	local index = C_QuestLog.GetHeaderIndexForQuest(quest)
+	local info = index and C_QuestLog.GetInfo(index)
+	local place = info and info.title and Plain(info.title)
+	if not place or place == "" then return end
+	for id, spot in pairs(DOORS) do
+		local name = GetRealZoneText(id)
+		if name and name ~= "" and Plain(name) == place then
+			local map, x, y = strsplit(";", spot)
+			return tonumber(map), tonumber(x), tonumber(y), info.title
+		end
+	end
+end
+
 local function FindGoal()
 	if chosen and C_SuperTrack.GetSuperTrackedQuestID() ~= chosen then chosen = nil end
 	local point = not chosen and Points()[1]
@@ -197,10 +223,15 @@ local function FindGoal()
 		return { quest = 0, point = point, title = point.title, continent = point.continent, wx = point.wx, wy = point.wy }
 	end
 	local quest = C_SuperTrack.GetSuperTrackedQuestID()
-	local title, map, x, y
+	local title, map, x, y, door, known
 	if quest and quest > 0 then
 		title = C_QuestLog.GetTitleForQuestID(quest) or L["ta quête"]
 		map, x, y = QuestPlace(quest)
+		if not (map and x and y) then
+			map, x, y = ns.QuestSpotKnown(quest)
+			known = map ~= nil
+		end
+		if not (map and x and y) then map, x, y, door = Door(quest) end
 	elseif ns.Opt(KEY, "waypoint") and C_SuperTrack.IsSuperTrackingUserWaypoint() then
 		local point = C_Map.GetUserWaypoint()
 		if point then title, map, x, y = L["ton repère"], point.uiMapID, point.position.x, point.position.y end
@@ -216,15 +247,16 @@ local function FindGoal()
 			if c and c == Player() then map, x, y, continent, wx, wy = m, a, b, c, sx, sy end
 		end
 	end
-	return { quest = quest or 0, title = title, map = map, x = x, y = y, continent = continent, wx = wx, wy = wy }
+	return { quest = quest or 0, title = title, map = map, x = x, y = y, continent = continent, wx = wx, wy = wy, door = door, known = known }
 end
 
 ---------------------------------------------------------------- trajet
-local cancelSearch
+local cancelSearch, cancelPlan
 
 local function CancelSearch()
 	if cancelSearch then cancelSearch() end
-	cancelSearch, waiting = nil, false
+	if cancelPlan then cancelPlan() end
+	cancelSearch, cancelPlan, waiting = nil, nil, false
 end
 
 -- Le terrain (une vingtaine de Mo par continent) n'est chargé que si un trajet en a besoin.
@@ -240,40 +272,172 @@ end
 -- Aucun trajet trouvé : on réessaie de moins en moins souvent, ou dès que tu as bougé.
 local fails, failX, failY = 0, 0, 0
 local charted = false -- ce continent a un relevé de terrain
+-- Le calcul va vite tant que le joueur attend de pouvoir partir, plus doucement pour la suite, et se fait oublier en combat ou après un échec.
+local legs = 0 -- morceaux exacts déjà trouvés
+local function Pace()
+	if not PixelHubTerrain or not PixelHubTerrain.Hurry then return end
+	local busy = waiting and fails == 0 and not InCombatLockdown()
+	PixelHubTerrain.Hurry(busy and (legs < 2 and (not route or route.draft) and 12 or 5) or nil)
+end
+
+-- Distance de chaque point jusqu'à l'arrivée, comptée une seule fois.
+local function Count(points)
+	points[#points].rest = 0
+	for i = #points - 1, 1, -1 do points[i].rest = points[i + 1].rest + Distance(points[i][1], points[i][2], points[i + 1][1], points[i + 1][2]) end
+	return points
+end
+
+-- Y a-t-il un bateau, un zeppelin ou un tram qui vaille mieux que la marche ? direct : longueur à pied, si elle est connue.
+-- Si oui, le but devient le quai de départ ; le vrai but attend dans goal.final. Sinon, on appelle Walk.
+local function Plan(target, direct, Walk)
+	local continent, px, py = Player()
+	if not continent or not LoadTerrain(continent) then return Walk() end
+	local over
+	local stop = ns.PlanTrip({ continent = continent, wx = px, wy = py }, target, direct, target.ban, function(step)
+		over, cancelPlan = true, nil
+		if target ~= goal then return end
+		if not step then return Walk() end
+		CancelSearch()
+		goal, route, sketch, retryAt, fails = { quest = target.quest, title = step.title, continent = step.continent, wx = step.wx, wy = step.wy, final = target, step = step }, nil, nil, 0, 0
+		if target.talk then
+			target.talk = nil
+			ns.Print((L["« %s » : %s"]):format(target.title, step.say))
+		end
+		C_Timer.After(0, function() if ns.Active(KEY) then Check() end end)
+	end)
+	if not over then cancelPlan = stop end
+end
+
+-- D'abord une esquisse de tout le trajet, montrée aussitôt sur la carte. Puis le trajet exact, par morceaux de LEG yards le long de l'esquisse :
+-- le premier suffit pour partir, et l'ensemble demande deux fois moins de calcul que d'un seul coup, pour la même longueur.
+local LEG = 900
 local function RequestRoute(px, py)
 	local target = goal
 	if fails > 0 and Distance(px, py, failX, failY) > 80 then fails, retryAt = 0, 0 end
 	if waiting or GetTime() < retryAt or not PixelHubTerrain and InCombatLockdown() then return end
 	charted = LoadTerrain(target.continent)
 	if not charted then return end
-	waiting, retryAt = true, GetTime() + 4
-	cancelSearch = PixelHubTerrain.Walk(target.continent, px, py, target.wx, target.wy, ns.Opt(KEY, "roads"), function(found)
-		cancelSearch, waiting = nil, false
-		if target ~= goal then return end
-		if not found or #found < 2 then
-			fails, failX, failY = fails + 1, px, py
-			retryAt = GetTime() + math.min(60, 4 * 2 ^ fails)
-			if fails == 2 and not target.told then
-				target.told = true
-				ns.Print((L["aucun trajet à pied trouvé vers « %s » : la flèche donne la direction, à vol d'oiseau."]):format(target.title))
-			end
+	waiting, retryAt, legs = true, GetTime() + 4, 0
+	local roads, exact, rough, stop = ns.Opt(KEY, "roads"), {}, {}, nil
+	cancelSearch = function() if stop then stop() end end
+
+	local function Done()
+		cancelSearch, waiting, sketch = nil, false, nil
+		Pace()
+	end
+	local function Fail()
+		Done()
+		route = nil
+		if target.step then -- ce quai est hors d'atteinte : une autre traversée, ou à pied
+			local final = target.final
+			final.ban = final.ban or {}
+			final.ban[target.step.index], final.planned, final.judged, final.lost = true, nil, nil, nil
+			goal, retryAt = final, 0
 			return
 		end
-		fails = 0
-		local points = {}
-		for i, w in ipairs(found) do points[i] = { w.x, w.y } end
-		-- Distance de chaque point jusqu'à l'arrivée, comptée une seule fois.
-		points[#points].rest = 0
-		for i = #points - 1, 1, -1 do points[i].rest = points[i + 1].rest + Distance(points[i][1], points[i][2], points[i + 1][1], points[i + 1][2]) end
+		fails, failX, failY = fails + 1, px, py
+		retryAt = GetTime() + (fails == 1 and #rough > 0 and 0 or math.min(60, 4 * 2 ^ fails)) -- par morceaux, il a pu se tromper d'étage : on retente d'un seul tenant
+		if not target.lost then -- vraiment introuvable à pied : un ascenseur, un bateau ?
+			target.lost = true
+			return Plan(target, nil, function() end)
+		end
+		if fails == 2 and not target.told then
+			target.told = true
+			ns.Print((L["aucun trajet à pied trouvé vers « %s » : la flèche donne la direction, à vol d'oiseau."]):format(target.title))
+		end
+	end
+	local function Finish()
+		Done()
+		fails, route = 0, Count(exact)
 		-- Le moteur s'arrête au plus près quand le but est hors d'atteinte (corniche, étage, bâtiment fermé).
-		local gap = Distance(points[#points][1], points[#points][2], target.wx, target.wy)
-		points.gap = gap > GAP and gap or 0
-		if points.gap > 0 and not target.told then
+		local gap = Distance(exact[#exact][1], exact[#exact][2], target.wx, target.wy)
+		route.gap = gap > GAP and gap or 0
+		if route.gap > 300 and not target.step and not target.lost then -- une île ? on cherche un bateau
+			target.lost = true
+			return Plan(target, route[1].rest + gap * 4, function() end)
+		end
+		if route.gap > 0 and not target.told and not target.step then
 			target.told = true
 			ns.Print((L["le trajet s'arrête à %d m de « %s » : la fin n'est pas accessible à pied d'après mon relevé."]):format(gap, target.title))
 		end
-		route = points
-	end)
+	end
+	-- Les morceaux exacts, puis le reste de l'esquisse.
+	local function Draft(from)
+		local points = { draft = true }
+		for i, p in ipairs(exact) do points[i] = { p[1], p[2] } end
+		for i = from + 1, #rough do table.insert(points, { rough[i][1], rough[i][2], rough = true }) end
+		route, sketch = Count(points), nil
+	end
+	-- L'étape suivante de l'esquisse, à LEG yards ou plus ; nil : droit au but. Une fin trop courte est jointe au dernier morceau.
+	local function Next(from)
+		local far = 0
+		for i = from + 1, #rough - 1 do
+			far = far + Distance(rough[i - 1][1], rough[i - 1][2], rough[i][1], rough[i][2])
+			if far >= LEG then
+				return Distance(rough[i][1], rough[i][2], target.wx, target.wy) >= LEG / 3 and i or nil
+			end
+		end
+	end
+	-- Un morceau : d'un point (z : son étage) à l'étape « to », ou droit au but si « to » est absent.
+	-- L'esquisse ignore les étages : dans un tunnel, une étape peut être introuvable, et le moteur fouillerait tout le continent. On passe alors à la suivante.
+	local turn, skipped = 0, 0
+	local function Leg(x, y, z, to)
+		turn = turn + 1
+		local mine, tx, ty = turn, target.wx, target.wy
+		if to then tx, ty = rough[to][1], rough[to][2] end
+		local function Skip()
+			skipped = skipped + 1
+			Leg(x, y, z, skipped < 3 and Next(to) or nil)
+		end
+		stop = PixelHubTerrain.Walk(target.continent, x, y, tx, ty, roads, function(found)
+			if target ~= goal or mine ~= turn then return end
+			local last = found and #found > 1 and found[#found]
+			if to and not (last and Distance(last.x, last.y, tx, ty) <= GAP) then return Skip() end
+			if not last then return Fail() end
+			for i, w in ipairs(found) do
+				if i > 1 or #exact == 0 then table.insert(exact, { w.x, w.y }) end
+			end
+			legs, skipped = legs + 1, 0
+			if not to then return Finish() end
+			Draft(to)
+			Pace()
+			Leg(last.x, last.y, last.z, Next(to))
+		end, z)
+		if to then
+			C_Timer.After(2, function()
+				if target ~= goal or mine ~= turn or not waiting then return end
+				stop()
+				Skip()
+			end)
+		end
+	end
+
+	if not PixelHubTerrain.Sketch or fails > 0 or Distance(px, py, target.wx, target.wy) < 300 then
+		Leg(px, py)
+	else
+		stop = PixelHubTerrain.Sketch(target.continent, px, py, target.wx, target.wy, roads, function(found, reason)
+			if target ~= goal then return end
+			if not found or #found < 3 then
+				if reason ~= "unreachable" or target.step or target.judged then return Leg(px, py) end
+				target.judged = true
+				return Plan(target, nil, function() Leg(px, py) end)
+			end
+			local yards, first = 0, nil
+			for i, w in ipairs(found) do
+				rough[i] = { w.x, w.y }
+				if i > 1 then yards = yards + Distance(rough[i - 1][1], rough[i - 1][2], w.x, w.y) end
+				if not first and i < #found and yards >= LEG * 0.6 then first = i end
+			end
+			if not route then
+				sketch = { yards = yards }
+				for i, p in ipairs(rough) do sketch[i] = { p[1], p[2] } end
+			end
+			if yards < 2500 or target.step or target.judged then return Leg(px, py, nil, first) end
+			target.judged = true
+			Plan(target, yards, function() Leg(px, py, nil, first) end)
+		end)
+	end
+	Pace()
 end
 
 -- Ce qu'il reste à parcourir depuis le joueur, son écart au trajet, et la longueur.
@@ -384,7 +548,12 @@ end
 
 -- Tes points, numérotés s'il y en a plusieurs. Taille constante quel que soit le zoom.
 local function DrawMarks(view, Project)
-	local list = Points()
+	local list, mine = Points(), #Points()
+	-- Le jeu n'affiche rien au bout du tracé (lieu caché, entrée de donjon, quai) : sans repère, il aurait l'air de ne mener à rien.
+	if goal and goal.wx and (goal.known or goal.door or goal.step) then
+		list = { unpack(list) }
+		table.insert(list, goal)
+	end
 	for i, point in ipairs(list) do
 		local x, y = Project(point.continent, point.wx, point.wy)
 		local mark = marks[i] or NewMark()
@@ -394,29 +563,35 @@ local function DrawMarks(view, Project)
 			mark:SetScale(1 / view.zoom)
 			mark:ClearAllPoints()
 			mark:SetPoint("BOTTOM", world, "TOPLEFT", x * view.zoom, y * view.zoom)
-			mark.number:SetText(#list > 1 and i or "")
+			mark.number:SetText(mine > 1 and i <= mine and i or "")
 		end
 	end
 	for i = #list + 1, #marks do marks[i]:Hide() end
 end
 
 -- Les points du trajet ne bougent pas sur une carte donnée : leur place n'est calculée qu'une fois (« stamp » : la carte en cours).
-local stamp, seenMap, seenWidth, seenStitched = 0, nil, nil, nil
-local function DrawWorld(view, Project, points)
+local stamp, seenMap, seenWidth, seenStitched, seenX, seenY = 0, nil, nil, nil, nil, nil
+local function DrawWorld(view, Project, points, alpha)
 	local map, canvas, zoom = view.map, view.canvas, view.zoom
-	local onCanvas = {}
+	local onCanvas, solid = {}, nil -- solid : longueur du trajet exact ; après, ce n'est encore que l'esquisse
 	if view.shown ~= seenMap or view.width ~= seenWidth or view.stitched ~= seenStitched then
 		stamp, seenMap, seenWidth, seenStitched = stamp + 1, view.shown, view.width, view.stitched
 	end
-	for i, p in ipairs(points) do
+	-- La carte peut glisser sous le calque sans changer de numéro (OpenMap) : le but sert de témoin.
+	local ex, ey = Project(goal.continent, goal.wx, goal.wy)
+	if ex ~= seenX or ey ~= seenY then stamp, seenX, seenY = stamp + 1, ex, ey end
+	for _, p in ipairs(points) do
 		local c = p.place
 		if not c or c.stamp ~= stamp then
 			local x, y = Project(goal.continent, p[1], p[2])
-			if not x then return end
 			c = { x, y, stamp = stamp }
 			p.place = c
 		end
-		onCanvas[i] = c
+		if p.rough and not solid then
+			solid = 0
+			for i = 2, #onCanvas do solid = solid + Distance(onCanvas[i - 1][1], onCanvas[i - 1][2], onCanvas[i][1], onCanvas[i][2]) end
+		end
+		if c[1] then table.insert(onCanvas, c) end -- un point hors de cette carte n'efface pas les autres
 	end
 
 	-- Seule la partie visible de la carte reçoit des billes.
@@ -427,8 +602,8 @@ local function DrawWorld(view, Project, points)
 	local top = (window:GetTop() * windowScale) / scale - canvas:GetTop()
 	local bottom = (window:GetBottom() * windowScale) / scale - canvas:GetTop()
 	local step, size = 13 / zoom, 10 / zoom
-	Along(onCanvas, step, Phase(step), function(x, y)
-		if x >= left and x <= right and y <= top and y >= bottom then world:Bead(x, y, size, "TOPLEFT", 1) end
+	Along(onCanvas, step, Phase(step), function(x, y, far)
+		if x >= left and x <= right and y <= top and y >= bottom then world:Bead(x, y, size, "TOPLEFT", alpha or solid and far > solid and 0.55 or 1) end
 		return world.used < 500
 	end)
 end
@@ -541,7 +716,7 @@ local function DrawHud(points, px, py, length)
 		hud.shown, hud.at = goal, now
 		hud.title:SetText(goal.title)
 		-- Sans trajet, seule la distance à vol d'oiseau est vraie : on le dit, et on n'annonce pas de temps.
-		hud.info:SetText(route and ("|cffffd15c%d m|r   %s"):format(length, Clock(length / math.max(1, hud.speed))) or (L["|cffffd15c%d m|r à vol d'oiseau"]):format(length))
+		hud.info:SetText(not route and waiting and fails == 0 and (sketch and "|cffffd15c~ " .. math.floor(sketch.yards / 100 + 0.5) * 100 .. " m|r   " or "") .. L["calcul du trajet..."] or route and ((route.draft and "|cffffd15c~ %d m|r   %s" or "|cffffd15c%d m|r   %s")):format(length, Clock(length / math.max(1, hud.speed))) or (L["|cffffd15c%d m|r à vol d'oiseau"]):format(length))
 	end
 	local facing = ns.Readable(GetPlayerFacing())
 	hud.arrow:SetShown(facing ~= nil)
@@ -569,22 +744,67 @@ local function Describe()
 end
 
 -- Une fois par seconde : l'objectif a-t-il changé, le joueur s'est-il écarté ?
+local lastC, lastX, lastY -- où était le joueur au dernier passage
 function Check()
-	local new = FindGoal()
-	local same = goal and new and goal.quest == new.quest and goal.point == new.point and goal.continent == new.continent
-		and (goal.wx == new.wx or goal.wx and new.wx and Distance(goal.wx, goal.wy, new.wx, new.wy) < 5)
+	local new, was = FindGoal(), goal and (goal.final or goal)
+	local same = was and new and was.quest == new.quest and was.point == new.point and was.continent == new.continent
+		and (was.wx == new.wx or was.wx and new.wx and Distance(was.wx, was.wy, new.wx, new.wy) < 5)
+	local here, hx, hy = Player()
+	if here then
+		local step = goal and goal.step
+		if step and same then
+			-- Arrivé de l'autre côté (autre continent, bond, ou près de la sortie) : on repart de là.
+			local jumped = lastC and (here ~= lastC or Distance(hx, hy, lastX, lastY) > 300)
+			local out, lift = step.out, step.kind == "lift"
+			local far = here == goal.continent and Distance(hx, hy, goal.wx, goal.wy) or 0
+			if lift and goal.boarded and far > 60 then
+				same = false -- sorti de l'ascenseur, en haut ou en bas
+			elseif here ~= goal.continent or jumped or goal.boarded and not lift and here == out.continent and Distance(hx, hy, out.wx, out.wy) < 150 then
+				same = false
+			else
+				if far < (lift and 20 or 45) then
+					goal.boarded = true
+				elseif goal.boarded and far > 200 and (ns.Readable(GetUnitSpeed("player")) or 0) > 6 then
+					goal.boarded = nil -- parti à pied : on y ramène
+				end
+			end
+		end
+		lastC, lastX, lastY = here, hx, hy
+	end
 	if not same then
 		CancelSearch()
-		goal, route, retryAt, fails = new, nil, 0, 0
+		goal, route, sketch, retryAt, fails = new, nil, nil, 0, 0
 	end
 	if goal and goal.wx then
-		local continent, px, py = Player()
-		if continent == goal.continent then
+		local continent, px, py = here, hx, hy
+		if continent and continent ~= goal.continent then
+			if goal.planned ~= continent and (PixelHubTerrain or not InCombatLockdown()) then
+				local target = goal
+				target.planned = continent -- par le tram, on change de monde sans être arrivé : à refaire de l'autre côté
+				Plan(target, nil, function()
+					if target.talk then ns.Print((L["« %s » est sur un autre continent."]):format(target.title)) end
+				end)
+			end
+		elseif continent and not goal.boarded and not UnitOnTaxi("player") then
 			local _, stray = Remaining(px, py)
 			if not route or stray > STRAY then RequestRoute(px, py) end
 		end
 	end
+	Pace()
 	if status and status:IsVisible() then status:SetText(Describe()) end
+end
+
+-- Après un clic du joueur : on lui dit quelle traversée prendre, maintenant ou dès qu'elle est choisie.
+function Tell()
+	local target = goal and (goal.final or goal)
+	if not target or not target.wx then return end
+	if goal.step then
+		ns.Print((L["« %s » : %s"]):format(target.title, goal.step.say))
+	elseif Player() ~= target.continent and target.planned and not cancelPlan then
+		ns.Print((L["« %s » est sur un autre continent."]):format(target.title))
+	else
+		target.talk = true
+	end
 end
 
 local clock, idle = 0, false
@@ -608,11 +828,22 @@ local function Draw(_, elapsed)
 		local continent, px, py = Player()
 		local near = continent == goal.continent and Distance(px, py, goal.wx, goal.wy) <= ARRIVED
 		reached = near and goal.point ~= nil
+		if goal.boarded and continent == goal.continent then
+			near = true
+			if ns.Opt(KEY, "hud") then
+				guided, hud.shown = true, nil
+				hud.title:SetText(goal.title)
+				hud.info:SetText(L["embarque ici"])
+				hud.arrow:Hide()
+				hud:Show()
+			end
+		end
 		if continent == goal.continent and not near then
 			local points, _, length = Remaining(px, py)
 			-- Pas de billes en ligne droite : elles te feraient courir dans une falaise. Sauf si le relevé de terrain manque.
 			local drawn = route or not charted
 			if drawn and ns.Opt(KEY, "world") and view then DrawWorld(view, Project, points) end
+			if not route and sketch and ns.Opt(KEY, "world") and view then DrawWorld(view, Project, sketch, 0.55) end
 			if drawn and ns.Opt(KEY, "mini") and Minimap:IsVisible() then DrawMini(points, px, py, length) end
 			if ns.Opt(KEY, "hud") then guided = true; DrawHud(points, px, py, length) end
 		end
@@ -710,8 +941,10 @@ hooksecurefunc(C_SuperTrack, "SetSuperTrackedQuestID", function(quest)
 			if list[i].guide then table.remove(list, i) end
 		end
 		Check()
+		Tell()
 		if goal and not goal.wx then ns.Print((L["Le jeu ne donne pas l'emplacement de « %s »."]):format(goal.title))
-		elseif goal and Player() and goal.continent ~= Player() then ns.Print((L["« %s » est sur un autre continent."]):format(goal.title)) end
+		elseif goal and goal.door then ns.Print((L["« %s » se passe dans un donjon (%s) : cap sur l'entrée."]):format(goal.title, goal.door))
+		elseif goal and (goal.final or goal).known then ns.Print((L["le jeu ne montre pas où aller pour « %s ». D'après mes données, c'est au repère, au bout du tracé."]):format((goal.final or goal).title)) end
 	end)
 end)
 
@@ -746,7 +979,7 @@ ns.NewModule({
 	},
 	Changed = function()
 		CancelSearch()
-		route, retryAt = nil, 0
+		route, sketch, retryAt = nil, nil, 0
 		Check()
 	end,
 	Enable = function()
@@ -773,7 +1006,7 @@ ns.NewModule({
 		mini:Hide()
 		hud:Hide()
 		CancelSearch()
-		goal, route = nil, nil
+		goal, route, sketch = nil, nil, nil
 	end,
 	BuildPage = function(page, anchor, width)
 		local label = ns.Text(page, 13)

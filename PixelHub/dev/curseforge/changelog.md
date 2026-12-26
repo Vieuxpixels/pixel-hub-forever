@@ -7,7 +7,7 @@
 
 Fixed:
 
-- Fishing did nothing but throw an error when your pole was in your bags, on French and a few other clients
+- Fishing did nothing but throw an error when your pole was in your bags, on French clients
 - Gear: crit, hit, haste and similar bonuses written on items were not counted on French clients
 - Loot: short winner messages ("Name (Need - 54) won") now give the right name and roll
 

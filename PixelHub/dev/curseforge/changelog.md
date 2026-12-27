@@ -1,3 +1,28 @@
+## 0.36.2
+
+Close the game completely before updating: this version adds new files, a /reload is not enough.
+
+New:
+
+- Professions: every recipe in the game's own window now shows its skill-up chance. Hover one for its reagent cost and the price of a point
+- Professions: new "Gear to craft" page. What your professions can make for you to wear, slot by slot, compared with what you have on, with the missing reagents one click away from your shopping list
+- Auction house: gold per hour. Start a session before you go out, it counts the gold and loot you pick up and remembers your best zones
+- Auction house: best hours to sell. After a few days of scans, each item shows when its price is usually higher
+- Auction house: share prices with your guild. Off by default. It only sends item numbers, prices, quantities and the time of the scan, and only members who turned it on use them
+- Gear: "Equip:" effects written in points (attack power, spell power, mana regeneration...) and set bonuses now count in every comparison, including the set bonus you would gain or lose
+
+Data:
+
+- Fresh data from ForeverDB (2026.12.27.348) for Resources, Items, Bag sorting and Professions: drop chances, spawn points, vendors and recipes
+- Items: boss loot updated from ForeverDB.net, with five more dungeons and raids, including Krol'dok Stronghold and Alcaz Prison. Some items that were listed under a boss from Classic data no longer are
+
+Fixed:
+
+- Gear: about fifty items were getting a bonus they don't have, like "reduces the hit chance of Fear effects against you" counted as hit
+- Professions: your race's skill bonus now counts in recipe difficulty
+
+This is a beta: all of it passes my tests outside the game, but I haven't played with it yet. If a percentage or a comparison looks wrong, tell me the item or the recipe, your class and your level.
+
 ## 0.36.1
 
 - The faction emblem in the hub and the windows was blurry, it is sharp now

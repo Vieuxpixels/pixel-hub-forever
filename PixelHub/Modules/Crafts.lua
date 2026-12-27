@@ -1,4 +1,6 @@
--- Métiers (/ph metiers) : le chemin le moins cher pour monter un métier, avec les composants à réunir.
+-- Métiers (/ph metiers) : le chemin le moins cher pour monter un métier, l'équipement à fabriquer, avec les composants à réunir.
+-- Dans la fenêtre des métiers du jeu : la chance de progresser de chaque recette.
+-- Les mêmes services que SkillUp Forever (Cillian Berragan, GPL-3.0-or-later), réécrits ici : aucun code repris.
 -- Recettes et couleurs : PixelHub_Uses (ForeverDB, GPL-3.0). Prix : module Hôtel des ventes, sinon marchands.
 local _, ns = ...
 local L = ns.L
@@ -14,6 +16,8 @@ local GREEN, GOLD, GREY, RED = "|cff5ad973", "|cffffd15c", "|cffa09a90", "|cffff
 
 local window
 local line, offset, goal = nil, 0, nil   -- métier choisi, défilement, compétence visée
+local view = "route"                     -- page : « route » (le chemin) ou « wear » (l'équipement à fabriquer)
+local slot, reach = 0, 1                 -- équipement : emplacement choisi (0 : tous), jusqu'où chercher (voir REACH)
 local recipes = {}                       -- métier -> recettes lues
 
 ---------------------------------------------------------------- données
@@ -50,7 +54,7 @@ ns.On("TRADE_SKILL_LIST_UPDATE", function()
 			if not mine[spell] and M.Learned(spell) then mine[spell], new = true, true end
 		end
 		if new and ns.SortChanged then ns.SortChanged() end
-		if new and window and window:IsShown() then window.Refresh() end
+		if new and window and window:IsShown() then window.Again() end
 	end)
 end)
 
@@ -64,12 +68,23 @@ local function Recipes(skill)
 	return out
 end
 
+-- Le numéro du métier. Le jeu donne parfois un autre numéro que celui des recettes (8167, par exemple) : le nom tranche alors.
+local function LineOf(id, name)
+	if CRAFTS[id or 0] then return id end
+	for known in pairs(CRAFTS) do
+		if name and C_TradeSkillUI.GetTradeSkillDisplayName and C_TradeSkillUI.GetTradeSkillDisplayName(known) == name then return known end
+	end
+end
+
+ns.CraftLine = LineOf -- pour Tri, Objets et Hôtel des ventes
+
+-- bonus : ce que la race ou l'équipement ajoute à la compétence. Il compte pour la difficulté, pas pour apprendre.
 local function Skills()
 	local out = {}
 	for _, i in pairs({ GetProfessions() }) do
-		local name, _, rank, most, _, _, id = GetProfessionInfo(i)
-		rank, most = ns.Readable(rank), ns.Readable(most)
-		if CRAFTS[id or 0] and rank and most then table.insert(out, { id = id, name = name, rank = rank, most = most }) end
+		local name, _, rank, most, _, _, id, bonus = GetProfessionInfo(i)
+		rank, most, id = ns.Readable(rank), ns.Readable(most), LineOf(id, name)
+		if id and rank and most then table.insert(out, { id = id, name = name, rank = rank, most = most, bonus = ns.Readable(bonus) or 0 }) end
 	end
 	table.sort(out, function(a, b) return a.id < b.id end)
 	return out
@@ -109,12 +124,18 @@ local function Material(id)
 	return price, guess
 end
 
-local function Cost(r)
+-- Ce que coûtent les composants d'une recette, et vrai si un prix est deviné.
+local function Parts(r)
 	local cost, guess = 0, false
 	for id, count in r.needs:gmatch("(%d+)%*(%d+)") do
 		local price, unsure = Material(tonumber(id))
 		cost, guess = cost + price * tonumber(count), guess or unsure
 	end
+	return cost, guess
+end
+
+local function Cost(r)
+	local cost, guess = Parts(r)
 	-- L'objet fabriqué se revend au marchand. Avec des prix devinés, on n'y compte pas : la recette paraîtrait gratuite.
 	if r.item > 0 and not guess then cost = cost - M.VendorSell(r.item) end
 	return math.max(1, cost), guess
@@ -136,18 +157,26 @@ local function Collect(needs, made, id, want)
 	on[id] = nil
 end
 
+-- Les composants que ces métiers savent fabriquer, jusqu'à la compétence donnée (par défaut, celle du personnage).
+local function Making(skills, to)
+	local mine = Mine()
+	wipe(own)
+	for _, s in ipairs(skills) do
+		for _, r in ipairs(Recipes(s.id)) do
+			if r.item > 0 and (mine[r.spell] or r.fee and r.learn < (to or s.rank + 1)) then own[r.item] = own[r.item] or r end
+		end
+	end
+end
+
 ---------------------------------------------------------------- le chemin
 -- De la compétence actuelle à celle visée : à chaque point, la recette qui coûte le moins cher par point gagné.
-local function Route(skill, from, to)
+local function Route(skill, from, to, bonus)
 	local mine, list = Mine(), {}
-	wipe(own)
-	for _, r in ipairs(Recipes(skill)) do
-		if r.item > 0 and (mine[r.spell] or r.fee and r.learn < to) then own[r.item] = own[r.item] or r end
-	end
+	Making({ { id = skill } }, to)
 	for _, r in ipairs(Recipes(skill)) do
 		local known = mine[r.spell]
 		-- Une recette de plan ne compte que si tu la connais déjà.
-		if (known or r.fee) and r.grey > from and r.learn < to then
+		if (known or r.fee) and r.grey > from + bonus and r.learn < to then
 			local cost, guess = Cost(r)
 			table.insert(list, { r = r, cost = cost, guess = guess, fee = known and 0 or r.fee, known = known })
 		end
@@ -157,12 +186,12 @@ local function Route(skill, from, to)
 	for rank = from, to - 1 do
 		local best, score
 		for _, e in ipairs(list) do
-			local chance = (e.known or e.r.learn <= rank) and Chance(e.r, rank) or 0
+			local chance = (e.known or e.r.learn <= rank) and Chance(e.r, rank + bonus) or 0
 			if chance > 0 then
 				local price = e.cost / chance
 				if now and now.e == e then price = price / STAY else
 					-- La leçon se rembourse sur les points que la recette peut encore donner.
-					price = price + (e.used and 0 or e.fee) / math.max(1, math.min(to, e.r.grey) - rank)
+					price = price + (e.used and 0 or e.fee) / math.max(1, math.min(to, e.r.grey - bonus) - rank)
 				end
 				if not score or price < score then best, score = e, price end
 			end
@@ -181,7 +210,7 @@ local function Route(skill, from, to)
 				best.used = true
 			end
 			now.to = rank + 1
-			now.crafts = now.crafts + 1 / Chance(best.r, rank)
+			now.crafts = now.crafts + 1 / Chance(best.r, rank + bonus)
 			guess = guess or best.guess
 		end
 	end
@@ -211,7 +240,328 @@ local function Missing(needs)
 	return out
 end
 
+---------------------------------------------------------------- l'équipement à fabriquer
+-- Les notes viennent du module Équipement, les niveaux de PixelHub_Gear : les mêmes que dans « Mes prochains objets ».
+local SLOTS = { { 1, L["Tête"] }, { 2, L["Cou"] }, { 3, L["Épaules"] }, { 15, L["Dos"] }, { 5, L["Torse"] }, { 9, L["Poignets"] }, { 10, L["Mains"] }, { 6, L["Taille"] }, { 7, L["Jambes"] }, { 8, L["Pieds"] },
+	{ 11, L["Doigts"] }, { 13, L["Bijoux"] }, { 16, L["Arme"] }, { 17, L["Main gauche"] }, { 18, L["À distance"] } }
+local PLACES = { INVTYPE_HEAD = 1, INVTYPE_NECK = 2, INVTYPE_SHOULDER = 3, INVTYPE_CLOAK = 15, INVTYPE_CHEST = 5, INVTYPE_ROBE = 5, INVTYPE_WRIST = 9, INVTYPE_HAND = 10, INVTYPE_WAIST = 6,
+	INVTYPE_LEGS = 7, INVTYPE_FEET = 8, INVTYPE_FINGER = 11, INVTYPE_TRINKET = 13, INVTYPE_WEAPON = 16, INVTYPE_2HWEAPON = 16, INVTYPE_WEAPONMAINHAND = 16,
+	INVTYPE_WEAPONOFFHAND = 17, INVTYPE_SHIELD = 17, INVTYPE_HOLDABLE = 17, INVTYPE_RANGED = 18, INVTYPE_RANGEDRIGHT = 18, INVTYPE_THROWN = 18, INVTYPE_RELIC = 18 }
+-- Jusqu'où chercher : ce qui se fabrique ou s'apprend chez le maître tout de suite ; les plans en plus ; ce qui viendra aussi.
+local REACH = { L["À ma portée"], L["Avec les plans"], L["Plus tard aussi"] }
+local LATER = 5                          -- « plus tard » : niveaux d'avance sur le personnage
+local OLD = 18                           -- un objet plus vieux que ça ne sert plus (niveau d'objet, comme « Mes prochains objets »)
+local BATCH, TRIES = 40, 12
+local CLASS_BIT = { WARRIOR = 1, PALADIN = 2, HUNTER = 4, ROGUE = 8, PRIEST = 16, SHAMAN = 64, MAGE = 128, WARLOCK = 256, DRUID = 1024 }
+local gear, work = {}, nil               -- objets trouvés ; analyse en cours
+
+local function GearData()
+	if not PixelHubGear then C_AddOns.LoadAddOn("PixelHub_Gear") end
+	return PixelHubGear
+end
+
+local function Wearable(id)
+	local raw = GearData() and PixelHubGear.items[id]
+	if not raw then return end
+	local need, power, quality, mask = raw:match("^(%d+);(%d+);(%d+);(%d+)")
+	mask = tonumber(mask)
+	if mask ~= 0 and bit.band(mask, CLASS_BIT[select(2, UnitClass("player"))] or 0) == 0 then return end
+	return tonumber(need), tonumber(power), tonumber(quality)
+end
+
+-- 1 : connue ; 2 : à apprendre maintenant chez le maître ; 3 : plan à trouver, utilisable maintenant ; 4 : compétence trop basse.
+local function State(r, skill)
+	if Mine()[r.spell] then return 1 end
+	if r.learn > skill.rank then return 4 end
+	return r.fee and 2 or 3
+end
+
+-- La liste de ce qui peut se fabriquer et se porter. Le jeu note ensuite chaque objet, par petits paquets (Weigh).
+local function Survey(skills)
+	gear, work = {}, nil
+	if not GearData() then return end
+	local level, best = UnitLevel("player") + (reach == 3 and LATER or 0), {}
+	for _, s in ipairs(skills) do
+		for _, r in ipairs(Recipes(s.id)) do
+			local state = State(r, s)
+			if state <= 2 or reach == 3 or reach == 2 and state == 3 then
+				local need, power, quality = Wearable(r.item)
+				if need and need <= level and power <= level + 12 and power >= level - OLD and ns.GearCan(r.item) then
+					-- Deux recettes pour le même objet : la plus facile à avoir.
+					local old = best[r.item]
+					if not old or state < old.state or state == old.state and r.learn < old.r.learn then
+						best[r.item] = { id = r.item, r = r, skill = s, state = state, power = power, quality = quality, tries = 0 }
+					end
+				end
+			end
+		end
+	end
+	local todo = {}
+	for _, e in pairs(best) do table.insert(todo, e) end
+	table.sort(todo, function(a, b) return a.id < b.id end)
+	if #todo > 0 then work = { list = todo, level = level, total = #todo } end
+end
+
+local function Weigh()
+	local later = {}
+	for _ = 1, math.min(BATCH, #work.list) do
+		local e = table.remove(work.list)
+		local name, _, quality, power, need = C_Item.GetItemInfo(e.id)
+		if not name then
+			e.tries = e.tries + 1
+			C_Item.RequestLoadItemDataByID(e.id)
+			if e.tries < TRIES then table.insert(later, e) end
+		elseif (need or 0) <= work.level then -- le jeu a le dernier mot sur le niveau
+			e.name, e.quality, e.power, e.need = name, quality or e.quality, power or e.power, need or 0
+			e.slot = PLACES[select(4, C_Item.GetItemInfoInstant(e.id)) or ""]
+			e.worn = C_Item.IsEquippedItem(e.id)
+			-- nil : pas comparable (une arme à une main contre une à deux mains, par exemple).
+			if not e.worn then e.label, e.judged = ns.GearLabel("item:" .. e.id, nil, true) end
+			-- Un effet « Équipé : » pas encore chargé : la note serait fausse, l'objet repasse en fin de file.
+			e.tries = e.tries + 1
+			if e.judged and e.judged.late and e.tries < TRIES then table.insert(later, e)
+			elseif e.slot then table.insert(gear, e) end
+		end
+	end
+	for _, e in ipairs(later) do table.insert(work.list, 1, e) end
+	if #work.list == 0 then work = nil end
+end
+
+-- Les améliorations d'abord, de la plus forte à la plus faible ; ensuite le reste, du plus récent au plus vieux.
+local function Better(a, b)
+	local x, y = a.judged and a.judged.better and a.judged.gain or 0, b.judged and b.judged.better and b.judged.gain or 0
+	if x ~= y then return x > y end
+	if a.power ~= b.power then return a.power > b.power end
+	return a.id < b.id
+end
+
+-- only : le métier choisi, ou nil pour tous. tops : le meilleur objet de chaque emplacement.
+local function Wardrobe(only)
+	local out, tops, count = {}, {}, {}
+	table.sort(gear, Better)
+	for _, e in ipairs(gear) do
+		if not only or e.skill.id == only then
+			tops[e.slot] = tops[e.slot] or e
+			count[e.slot] = (count[e.slot] or 0) + 1
+			-- Vue d'ensemble : trois objets au plus par emplacement, sinon les armes prennent toute la place.
+			if slot == e.slot or slot == 0 and count[e.slot] <= 3 then table.insert(out, e) end
+		end
+	end
+	return out, tops
+end
+
+-- Combien d'exemplaires tes sacs et ta banque permettent.
+local function Ready(r)
+	local most
+	for id, count in r.needs:gmatch("(%d+)%*(%d+)") do
+		local n = math.floor((C_Item.GetItemCount(tonumber(id), true) or 0) / tonumber(count))
+		most = most and math.min(most, n) or n
+	end
+	return most or 0
+end
+
+-- Ce qu'il manque pour en fabriquer un : les composants que tu as déjà, même intermédiaires, ne sont pas recomptés.
+local function Lacking(r)
+	local needs = {}
+	for id, count in r.needs:gmatch("(%d+)%*(%d+)") do
+		id = tonumber(id)
+		local left = tonumber(count) - (C_Item.GetItemCount(id, true) or 0)
+		if left > 0 then Collect(needs, {}, id, left) end
+	end
+	-- Un composant demandé tel quel par la recette a déjà ses exemplaires en sac déduits.
+	local out = {}
+	for id, count in pairs(needs) do
+		local left = count
+		if not (" +" .. r.needs):find("[ +]" .. id .. "%*") then left = count - (C_Item.GetItemCount(id, true) or 0) end
+		if left > 0 then table.insert(out, { id = id, count = left }) end
+	end
+	table.sort(out, function(a, b) return a.id < b.id end)
+	return out
+end
+
+local function Where(e)
+	local text = e.skill.name .. " " .. e.r.learn
+	if e.state == 1 then return GREEN .. L["connue"] .. "|r" end
+	if e.state == 4 then return GREY .. text .. L[" (tu es à "] .. e.skill.rank .. ")" .. (e.r.fee and "" or ", " .. L["plan à trouver"]) .. "|r" end
+	if e.state == 3 then return GOLD .. L["plan à trouver"] .. "|r  " .. GREY .. text .. "|r" end
+	return (e.r.fee or 0) > 0 and (L["chez le maître, %s"]):format(M.Coins(e.r.fee)) or L["chez le maître"]
+end
+
 ---------------------------------------------------------------- fenêtre
+local function ToList(list)
+	for _, e in ipairs(list) do ns.AuctionNeed(e.id, e.count, M.Name(e.id)) end
+	if ns.Active("auction") then ns.Print((L["%d composant(s) dans ta liste d'achats de l'hôtel des ventes."]):format(#list)) end
+end
+
+-- Les composants d'une recette, avec ce que tu en as : « 3 / 8 », en vert quand il y a assez.
+local function Reagents(needs, times)
+	for id, count in needs:gmatch("(%d+)%*(%d+)") do
+		id = tonumber(id)
+		local all = tonumber(count) * times
+		local have = C_Item.GetItemCount(id, true) or 0
+		GameTooltip:AddDoubleLine(M.Name(id) or "?", math.min(have, all) .. " / " .. all, 1, 1, 1, have >= all and 0.35 or 1, have >= all and 0.85 or 0.6, 0.45)
+	end
+end
+
+local function WearTip(self)
+	local e = self.entry
+	GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+	GameTooltip:SetItemByID(e.id)
+	GameTooltip:AddLine(" ")
+	GameTooltip:AddDoubleLine(L["Pour le fabriquer :"], Where(e), 1, 0.82, 0.36, 1, 1, 1)
+	Reagents(e.r.needs, 1)
+	GameTooltip:AddLine(L["Clic : voir où trouver les composants"], 0.45, 0.85, 0.45)
+	GameTooltip:Show()
+end
+
+-- La page « Équipement » de la fenêtre : les emplacements à gauche, les objets à droite.
+local function BuildWear(wide)
+	local page = CreateFrame("Frame", nil, window)
+	page:SetPoint("TOPLEFT", 20, -134)
+	page:SetSize(wide, ROWS * ROW)
+	page:Hide()
+	local side, tall = 176, 27
+	page.slots = {}
+	for i = 0, #SLOTS do
+		local s = SLOTS[i] or { 0, L["Tout l'équipement"] }
+		local b = CreateFrame("Button", nil, page)
+		b:SetSize(side, tall - 2)
+		b:SetPoint("TOPLEFT", 0, -i * tall)
+		b.shade = b:CreateTexture(nil, "BACKGROUND")
+		b.shade:SetAllPoints()
+		local lit = b:CreateTexture(nil, "HIGHLIGHT")
+		lit:SetAllPoints()
+		lit:SetColorTexture(1, 1, 1, 0.07)
+		b.icon = ns.Icon(b, 21, i == 0 and "INV_Chest_Plate06" or "INV_Misc_QuestionMark")
+		b.icon:SetPoint("LEFT", 2, 0)
+		b.name = ns.Text(b, 12)
+		b.name:SetPoint("LEFT", 29, 0)
+		b.name:SetText(s[2])
+		b.gain = ns.Text(b, 11, nil, "RIGHT")
+		b.gain:SetPoint("RIGHT", -6, 0)
+		b.slot = s[1]
+		b:SetScript("OnClick", function() slot, offset = s[1], 0; window.Refresh() end)
+		page.slots[i] = b
+	end
+	local room = wide - side - 10
+	page.rows = {}
+	for i = 1, ROWS do
+		local r = CreateFrame("Button", nil, page)
+		r:SetSize(room, ROW - 3)
+		r:SetPoint("TOPRIGHT", 0, -(i - 1) * ROW)
+		local shade = r:CreateTexture(nil, "BACKGROUND")
+		shade:SetAllPoints()
+		shade:SetColorTexture(0, 0, 0, 0.42)
+		local lit = r:CreateTexture(nil, "HIGHLIGHT")
+		lit:SetAllPoints()
+		lit:SetColorTexture(1, 1, 1, 0.07)
+		r.edge = r:CreateTexture(nil, "ARTWORK")
+		r.edge:SetPoint("TOPLEFT")
+		r.edge:SetPoint("BOTTOMLEFT")
+		r.edge:SetWidth(3)
+		r.icon = ns.Icon(r, 36, "INV_Misc_QuestionMark")
+		r.icon:SetPoint("LEFT", 8, 0)
+		r.name = ns.Text(r, 14)
+		r.name:SetPoint("TOPLEFT", 52, -7)
+		r.name:SetWidth(room - 230)
+		r.name:SetWordWrap(false)
+		r.from = ns.Text(r, 11, C.dim)
+		r.from:SetPoint("BOTTOMLEFT", 52, 7)
+		r.from:SetWidth(room - 250)
+		r.from:SetWordWrap(false)
+		r.gain = ns.Text(r, 13, nil, "RIGHT")
+		r.gain:SetPoint("TOPRIGHT", -44, -8)
+		r.cost = ns.Text(r, 11, nil, "RIGHT")
+		r.cost:SetPoint("BOTTOMRIGHT", -44, 7)
+		r.buy = ns.Button(r, "+", 28, function(self) ToList(self.lacking) end)
+		r.buy:SetPoint("RIGHT", -8, 0)
+		r.buy:HookScript("OnEnter", function(self)
+			GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+			GameTooltip:SetText(L["Ajouter à ma liste d'achats"], 1, 0.82, 0.36)
+			for _, e in ipairs(self.lacking) do GameTooltip:AddLine(e.count .. " " .. (M.Name(e.id) or "?"), 1, 1, 1) end
+			GameTooltip:Show()
+		end)
+		r.buy:HookScript("OnLeave", function() GameTooltip:Hide() end)
+		r:SetScript("OnEnter", WearTip)
+		r:SetScript("OnLeave", function() GameTooltip:Hide() end)
+		r:SetScript("OnClick", function(self)
+			local link = select(2, C_Item.GetItemInfo(self.entry.id))
+			if link and IsModifiedClick() and HandleModifiedItemClick(link) then return end
+			ns.ResourceShow(self.entry.id, true)
+		end)
+		page.rows[i] = r
+	end
+	page.scene = ns.Banner(page, "crafts", room, ROWS * ROW - 3, 0.35, 0.8)
+	page.scene:SetPoint("TOPRIGHT")
+	local words = CreateFrame("Frame", nil, page.scene)
+	words:SetSize(room - 80, 100)
+	words:SetPoint("CENTER")
+	ns.Skin(words, false, 0.88)
+	page.empty = ns.Text(words, 14, nil, "CENTER")
+	page.empty:SetPoint("CENTER")
+	page.empty:SetWidth(room - 120)
+	page.reach = {}
+	for i, label in ipairs(REACH) do
+		local b = ns.Button(page, label, 130, function()
+			reach, offset = i, 0
+			window.Again()
+		end)
+		b:SetPoint("BOTTOMLEFT", window, "BOTTOMLEFT", 20 + (i - 1) * 136, 17)
+		page.reach[i] = b
+	end
+	local clock = 0
+	page:SetScript("OnUpdate", function(_, elapsed)
+		clock = clock + elapsed
+		if not work or clock < 0.1 then return end
+		clock = 0
+		Weigh()
+		window.Refresh()
+	end)
+
+	function page.Refresh(skills, only)
+		Making(skills)
+		local list, tops = Wardrobe(only)
+		for i, b in ipairs(page.reach) do b:SetAlpha(i == reach and 1 or 0.5) end
+		for i, b in pairs(page.slots) do
+			local on = b.slot == slot
+			b.shade:SetColorTexture(on and C.gold[1] * 0.35 or 0, on and C.gold[2] * 0.35 or 0, on and C.gold[3] * 0.35 or 0, on and 0.75 or 0.42)
+			if i > 0 then
+				local top = tops[b.slot]
+				b.icon.art:SetTexture(GetInventoryItemTexture("player", b.slot) or "Interface\\PaperDoll\\UI-Backpack-EmptySlot")
+				b.gain:SetText((top and top.judged and top.judged.better and (top.judged.empty and GREEN .. L["vide|r"] or top.label) or GREY .. "-|r"))
+			end
+		end
+		-- Pendant une nouvelle analyse, la liste se remplit peu à peu : on ne perd pas la place.
+		offset = math.max(0, work and offset or math.min(offset, #list - ROWS))
+		for i, r in ipairs(page.rows) do
+			local e = list[offset + i]
+			r:SetShown(e ~= nil)
+			if e then
+				r.entry = e
+				local color = ITEM_QUALITY_COLORS[e.quality] or ITEM_QUALITY_COLORS[1]
+				r.icon.art:SetTexture(C_Item.GetItemIconByID(e.id) or "Interface\\Icons\\INV_Misc_QuestionMark")
+				r.edge:SetColorTexture(color.r or 1, color.g or 1, color.b or 1, 0.9)
+				r.name:SetText((color.hex or "") .. e.name .. "|r" .. (e.need > UnitLevel("player") and "  " .. RED .. L["niv. "] .. e.need .. "|r" or ""))
+				r.from:SetText(Where(e))
+				r.gain:SetText(e.worn and GREY .. L["tu le portes"] .. "|r" or e.label or GREY .. L["pas comparable"] .. "|r")
+				local lacking = Lacking(e.r)
+				r.buy.lacking = lacking
+				r.buy:SetShown(#lacking > 0)
+				local cost, guess = Parts(e.r)
+				r.cost:SetText(Ready(e.r) > 0 and GREEN .. L["composants réunis"] .. "|r" or (guess and "~ " or "") .. M.Coins(cost))
+			end
+		end
+		page.scene:SetShown(#list == 0)
+		page.empty:SetText(not ns.Active("gear") and L["Active aussi le module Équipement : c'est lui qui note les objets."]
+			or not GearData() and L["Le dossier PixelHub_Gear est absent ou désactivé dans la liste des addons."]
+			or #skills == 0 and L["Aucun de tes métiers ne fabrique d'équipement."]
+			or work and L["Je passe en revue les objets de ton niveau..."]
+			or L["Rien à porter de ton niveau ici.\nEssaie « Avec les plans » ou « Plus tard aussi », en bas."])
+		return list
+	end
+	return page
+end
+
 local function Named(leg)
 	return C_Spell.GetSpellName(leg.r.spell) or leg.r.item > 0 and M.Name(leg.r.item) or "?"
 end
@@ -229,12 +579,7 @@ local function Tip(self)
 	if leg.r.item > 0 then GameTooltip:SetItemByID(leg.r.item) else GameTooltip:SetText(Named(leg), 1, 0.82, 0.36) end
 	GameTooltip:AddLine(" ")
 	GameTooltip:AddLine(L["Pour cette étape :"], 1, 0.82, 0.36)
-	for id, count in leg.r.needs:gmatch("(%d+)%*(%d+)") do
-		id = tonumber(id)
-		local all = tonumber(count) * leg.crafts
-		local have = C_Item.GetItemCount(id, true) or 0
-		GameTooltip:AddDoubleLine(M.Name(id) or "?", math.min(have, all) .. " / " .. all, 1, 1, 1, have >= all and 0.35 or 1, have >= all and 0.85 or 0.6, 0.45)
-	end
+	Reagents(leg.r.needs, leg.crafts)
 	GameTooltip:AddLine((L["Orange jusqu'à %d, gris à %d"]):format(leg.r.yellow, leg.r.grey), 0.63, 0.60, 0.57)
 	GameTooltip:Show()
 end
@@ -258,10 +603,22 @@ local function Build()
 	ns.Emblem(window, 40):SetPoint("TOPRIGHT", -54, -16)
 	ns.Button(window, "X", 28, function() window:Hide() end):SetPoint("TOPRIGHT", -16, -18)
 
+	-- Les deux pages.
+	window.views = {}
+	for i, v in ipairs({ { "route", L["Monter le métier"] }, { "wear", L["Équipement à fabriquer"] } }) do
+		local b = ns.Button(window, v[2], 170, function() window.View(v[1]) end)
+		b:SetHeight(24)
+		b:SetPoint("TOPRIGHT", -104 - (2 - i) * 176, -14)
+		window.views[v[1]] = b
+	end
+
 	window.tabs = {}
 	for i = 1, 4 do
 		local tab = ns.PictureTab(window, (WIDTH - 58) / 4, 46, ({ "forge", "resources", "spells", "auction" })[i], "INV_Misc_QuestionMark", "", function()
-			line, offset, goal = window.tabs[i].skill.id, 0, nil
+			local id = window.tabs[i].skill.id
+			-- Équipement : un second clic sur le même métier les remontre tous.
+			if view == "wear" then window.only = window.only ~= id and id or nil else line, goal = id, nil end
+			offset = 0
 			window.Refresh()
 		end)
 		tab:SetPoint("TOPLEFT", 20 + (i - 1) * ((WIDTH - 58) / 4 + 6), -78)
@@ -314,9 +671,10 @@ local function Build()
 	window.empty:SetPoint("CENTER")
 	window.empty:SetWidth(420)
 
-	local other = ns.Text(window, 11, C.dim)
-	other:SetPoint("BOTTOMLEFT", 22, 58)
-	other:SetText(L["Pêche, herboristerie et dépeçage montent en récoltant : voir les modules Pêche et Balises."])
+	window.wear = BuildWear(wide)
+	window.other = ns.Text(window, 11, C.dim)
+	window.other:SetPoint("BOTTOMLEFT", 22, 58)
+	window.other:SetText(L["Pêche, herboristerie et dépeçage montent en récoltant : voir les modules Pêche et Balises."])
 
 	window.goals = {}
 	for i, n in ipairs(STEPS) do
@@ -328,19 +686,11 @@ local function Build()
 		window.goals[n] = b
 	end
 	window.buy = ns.MainButton(window, L["Ajouter à ma liste d'achats"], 280, function()
-		local list = Missing(window.needs or {})
-		for _, e in ipairs(list) do ns.AuctionNeed(e.id, e.count, M.Name(e.id)) end
-		if ns.Active("auction") then ns.Print((L["%d composant(s) dans ta liste d'achats de l'hôtel des ventes."]):format(#list)) end
+		ToList(Missing(window.needs or {}))
 	end)
 	window.buy:SetPoint("BOTTOMRIGHT", -20, 14)
 
-	function window.Refresh()
-		local skills = Skills()
-		local skill
-		for _, s in ipairs(skills) do if s.id == line then skill = s end end
-		for _, s in ipairs(skills) do if not skill and s.rank < STEPS[#STEPS] then skill = s end end
-		skill = skill or skills[1]
-		line = skill and skill.id
+	local function Tabs(skills, On)
 		for i, tab in ipairs(window.tabs) do
 			local s = skills[i]
 			tab:SetShown(s ~= nil)
@@ -349,9 +699,66 @@ local function Build()
 				tab.name:SetText(s.name)
 				tab.icon.art:SetTexture("Interface\\Icons\\" .. CRAFTS[s.id])
 				tab.Sub(s.rank .. " / " .. s.most)
-				tab.On(s.id == line)
+				tab.On(On(s))
 			end
 		end
+	end
+
+	-- Les métiers du personnage qui fabriquent de l'équipement.
+	local function Tailors()
+		local out = {}
+		for _, s in ipairs(GearData() and ns.Active("gear") and Skills() or {}) do
+			for _, r in ipairs(Recipes(s.id)) do
+				if PixelHubGear.items[r.item] then table.insert(out, s); break end
+			end
+		end
+		return out
+	end
+
+	function window.View(which)
+		if which then view, offset = which, 0 end
+		if view == "wear" then Survey(Tailors()) end
+		window.Refresh()
+	end
+	-- Une compétence, une recette, un niveau ou une pièce portée a changé : l'équipement est à revoir.
+	function window.Again()
+		if view == "wear" then Survey(Tailors()) end
+		window.Refresh()
+	end
+
+	local function ShowWear()
+		local skills = Tailors()
+		local only
+		for _, s in ipairs(skills) do if s.id == window.only then only = s end end
+		window.only = only and only.id
+		Tabs(skills, function(s) return not only or s == only end)
+		local list = window.wear.Refresh(skills, window.only)
+		local better = 0
+		for _, e in ipairs(gear) do if (not only or e.skill.id == only.id) and e.judged and e.judged.better then better = better + 1 end end
+		window.sub:SetText(work and (L["Analyse : %d %%"]):format((1 - #work.list / work.total) * 100)
+			or #list == 0 and L["Ce que tes métiers peuvent te fabriquer à porter"]
+			or (L["%s, niveau %d  -  %d améliorations à fabriquer"]):format(ns.GearSpec() or "", UnitLevel("player"), better))
+	end
+
+	function window.Refresh()
+		local wear = view == "wear"
+		for name, b in pairs(window.views) do b:SetAlpha(name == view and 1 or 0.55) end
+		window.wear:SetShown(wear)
+		window.other:SetShown(not wear)
+		if wear then
+			for _, r in ipairs(window.rows) do r:Hide() end
+			for _, b in pairs(window.goals) do b:Hide() end
+			window.scene:Hide()
+			window.buy:Hide()
+			return ShowWear()
+		end
+		local skills = Skills()
+		local skill
+		for _, s in ipairs(skills) do if s.id == line then skill = s end end
+		for _, s in ipairs(skills) do if not skill and s.rank < STEPS[#STEPS] then skill = s end end
+		skill = skill or skills[1]
+		line = skill and skill.id
+		Tabs(skills, function(s) return s.id == line end)
 		local legs, total, guess = {}, 0, false
 		window.needs = {}
 		if skill then
@@ -360,7 +767,7 @@ local function Build()
 				goal = nil
 				for _, n in ipairs(STEPS) do if not goal and n > skill.rank then goal = n end end
 			end
-			if goal then legs, total, window.needs, guess = Route(line, skill.rank, goal) end
+			if goal then legs, total, window.needs, guess = Route(line, skill.rank, goal, skill.bonus) end
 		end
 		for n, b in pairs(window.goals) do
 			b:SetShown(skill ~= nil and n > skill.rank)
@@ -402,7 +809,7 @@ local function Build()
 	end
 	window:EnableMouseWheel(true)
 	window:SetScript("OnMouseWheel", function(_, delta) offset = offset - delta; window.Refresh() end)
-	window:SetScript("OnShow", window.Refresh)
+	window:SetScript("OnShow", window.Again)
 end
 
 function ns.CraftsCommand()
@@ -413,29 +820,167 @@ function ns.CraftsCommand()
 	window:SetShown(not window:IsShown())
 end
 
--- Un bouton au-dessus de la fenêtre des métiers du jeu.
-local button
+---------------------------------------------------------------- la fenêtre des métiers du jeu
+-- Le métier ouvert, s'il est à toi : ni celui d'un lien, ni celui de la guilde, ni celui d'un PNJ.
+local function Opened()
+	local T = C_TradeSkillUI
+	if T.IsTradeSkillLinked() or T.IsTradeSkillGuild() or T.IsNPCCrafting and T.IsNPCCrafting() then return end
+	local info = T.GetBaseProfessionInfo()
+	local id = info and LineOf(info.professionID, info.professionName)
+	for _, s in ipairs(id and Skills() or {}) do if s.id == id then return s end end
+end
+
+local byspell = {} -- métier -> sort -> recette
+local function Recipe(skill, spell)
+	if not byspell[skill] then
+		byspell[skill] = {}
+		for _, r in ipairs(Recipes(skill)) do byspell[skill][r.spell] = r end
+	end
+	return byspell[skill][spell]
+end
+
+-- La chance d'une recette telle que le jeu la montre, et sa fiche. La couleur et le gris du jeu passent avant nos données ;
+-- s'ils les contredisent, nil : mieux vaut ne rien dire que se tromper.
+local HUES = { [0] = "|cffff8040", "|cffffff00", "|cff40bf40", "|cff9a9a9a" } -- orange, jaune, vert, gris : l'ordre du jeu
+local function Odds(info, skill)
+	local r, hue = Recipe(skill.id, info.recipeID), info.relativeDifficulty
+	if not info.learned and r and r.learn > skill.rank then return nil, r end
+	if skill.rank >= skill.most or info.learned and not info.canSkillUp then return 0, r end
+	if hue == 0 then return 1, r end
+	if hue == 3 then return 0, r end
+	if not r then return end
+	local grey = ns.Readable(info.maxTrivialLevel)
+	local chance = Chance({ yellow = r.yellow, grey = grey and grey > r.yellow and grey or r.grey }, skill.rank + skill.bonus)
+	if hue and (chance == 0 or chance == 1) then return nil, r end
+	return chance, r
+end
+
+local function Percent(chance) return (L["%d %%"]):format(math.floor(chance * 100 + 0.5)) end
+local function Hue(info, chance) return HUES[chance == 0 and 3 or info.relativeDifficulty or chance == 1 and 0 or 1] end
+
+-- Nos textes sont rangés ici, jamais dans les lignes du jeu : y écrire pourrait bloquer ses propres boutons.
+local marks = setmetatable({}, { __mode = "k" })
+local LABEL = 21 -- où commence le nom dans une ligne du jeu (ProfessionsRecipeListRecipeTemplate)
+
+local function MarkRow(row, node, skill)
+	local data = node and node.GetData and node:GetData()
+	local info = data and data.recipeInfo
+	local text = marks[row]
+	if not info or not row.Label or not skill then
+		if text then text:Hide() end
+		return
+	end
+	info = Professions and Professions.GetHighestLearnedRecipe and Professions.GetHighestLearnedRecipe(info) or info
+	local chance, r = Odds(info, skill)
+	local value = chance and Hue(info, chance) .. Percent(chance) .. "|r" or r and not info.learned and r.learn > skill.rank and GREY .. (L["à %d"]):format(r.learn) .. "|r"
+	if not value then
+		if text then text:Hide() end
+		return
+	end
+	if not text then
+		text = row:CreateFontString(nil, "OVERLAY", "GameFontHighlight_NoShadow")
+		text:SetJustifyH("RIGHT")
+		marks[row] = text
+	end
+	text:SetText(value)
+	local edge = row.LockedIcon and row.LockedIcon:IsShown() and 20 or 4
+	text:ClearAllPoints()
+	text:SetPoint("RIGHT", -edge, 0)
+	text:Show()
+	-- Un nom trop long est raccourci pour laisser la place ; il reste entier dans l'infobulle.
+	local count = row.Count and row.Count:IsShown() and row.Count:GetStringWidth() or 0
+	local room = row:GetWidth() - LABEL - edge - text:GetStringWidth() - 6 - count
+	if room > 20 then row.Label:SetWidth(math.min(row.Label:GetUnboundedStringWidth(), room)) end
+end
+
+local function Marking() return ns.Active(KEY) and ns.Opt(KEY, "chance") and Uses() and Opened() or nil end
+
+local list -- la liste de recettes du jeu, une fois accrochée
+local function MarkList()
+	if not list or not list:IsVisible() then return end
+	local skill = Marking()
+	list.ScrollBox:ForEachFrame(function(row, node) MarkRow(row, node, skill) end)
+end
+
+local function RecipeTip(_, row, data)
+	local info = data and data.recipeInfo
+	local skill = info and Marking()
+	if not skill then return end
+	info = Professions and Professions.GetHighestLearnedRecipe and Professions.GetHighestLearnedRecipe(info) or info
+	local chance, r = Odds(info, skill)
+	if not chance and not r then return end
+	-- À côté de la fenêtre, après ses onglets : sur la ligne, l'infobulle cacherait les composants.
+	GameTooltip:SetOwner(row, "ANCHOR_NONE")
+	GameTooltip:ClearAllPoints()
+	GameTooltip:SetPoint("TOPLEFT", ProfessionsFrame.ProfessionsOverviewTab or ProfessionsFrame, "TOPRIGHT", 6, 0)
+	GameTooltip:SetText(info.name, 1, 0.82, 0.36)
+	if skill.rank >= skill.most then
+		GameTooltip:AddLine(L["Compétence au maximum : apprends d'abord le rang suivant."], 1, 0.6, 0.45, true)
+	elseif chance then
+		GameTooltip:AddDoubleLine(L["Chance de progresser"], Hue(info, chance) .. Percent(chance) .. "|r", 1, 1, 1)
+		if chance > 0 and chance < 1 then GameTooltip:AddLine((L["Un point toutes les %s fabrications environ"]):format(ns.Decimal(("%.1f"):format(1 / chance))), 0.63, 0.60, 0.57) end
+		if chance > 0 and (info.numSkillUps or 1) > 1 then GameTooltip:AddLine((L["%d points à la fois"]):format(info.numSkillUps), 0.63, 0.60, 0.57) end
+	elseif r.learn > skill.rank then
+		GameTooltip:AddLine((L["S'apprend à %d"]):format(r.learn), 1, 0.6, 0.45)
+	end
+	if r then
+		GameTooltip:AddLine((L["Orange jusqu'à %d, gris à %d"]):format(r.yellow, r.grey), 0.63, 0.60, 0.57)
+		Making({ skill })
+		local cost, guess = Parts(r)
+		GameTooltip:AddDoubleLine(L["Composants"], (guess and "~ " or "") .. M.Coins(cost), 1, 1, 1, 1, 1, 1)
+		if chance and chance > 0 then
+			local net, unsure = Cost(r)
+			GameTooltip:AddDoubleLine(L["Prix d'un point"], (unsure and "~ " or "") .. M.Coins(math.max(1, math.floor(net / chance / math.max(1, info.numSkillUps or 1) + 0.5))), 1, 1, 1, 1, 1, 1)
+			if not unsure and M.VendorSell(r.item) > 0 then GameTooltip:AddLine(L["revente au marchand déduite"], 0.63, 0.60, 0.57) end
+		end
+		if guess then GameTooltip:AddLine(L["(prix devinés : fais un scan)"], 0.63, 0.60, 0.57) end
+	end
+	GameTooltip:Show()
+end
+
+local button, dress
 ns.On("TRADE_SKILL_SHOW", function()
-	if button then return button:SetShown(ns.Active(KEY) and ns.Opt(KEY, "button")) end
-	if not ProfessionsFrame or not ns.Active(KEY) or not ns.Opt(KEY, "button") then return end
-	button = ns.Button(ProfessionsFrame, L["Monter ce métier au moins cher"], 230, function()
-		local info = C_TradeSkillUI.GetBaseProfessionInfo()
-		if info and CRAFTS[info.professionID or 0] then line, offset, goal = info.professionID, 0, nil end
-		if window and window:IsShown() then window.Refresh() else ns.CraftsCommand() end
-	end)
-	button:SetPoint("BOTTOMRIGHT", ProfessionsFrame, "TOPRIGHT", 0, 3)
+	if not ProfessionsFrame or not ns.Active(KEY) then return end
+	local page = ProfessionsFrame.CraftingPage
+	if not list and page and page.RecipeList and page.RecipeList.ScrollBox then
+		list = page.RecipeList
+		ScrollUtil.AddInitializedFrameCallback(list.ScrollBox, function(_, row, node) MarkRow(row, node, Marking()) end, marks)
+		EventRegistry:RegisterCallback("Professions.RecipeListOnEnter", RecipeTip, marks)
+	end
+	C_Timer.After(0, MarkList)
+	-- Deux boutons au-dessus de la fenêtre.
+	if not button and ns.Opt(KEY, "button") then
+		local function Open(which)
+			local info = C_TradeSkillUI.GetBaseProfessionInfo()
+			local id = info and LineOf(info.professionID, info.professionName)
+			if id then line, offset, goal = id, 0, nil end
+			view, offset = which, 0
+			if window then window.only = which == "wear" and id or nil end
+			if window and window:IsShown() then window.View(which) else ns.CraftsCommand() end
+		end
+		button = ns.Button(ProfessionsFrame, L["Monter ce métier au moins cher"], 230, function() Open("route") end)
+		button:SetPoint("BOTTOMRIGHT", ProfessionsFrame, "TOPRIGHT", 0, 3)
+		dress = ns.Button(button, L["Équipement à fabriquer"], 190, function() Open("wear") end)
+		dress:SetPoint("RIGHT", button, "LEFT", -6, 0)
+	end
+	if button then button:SetShown(ns.Opt(KEY, "button")) end
 end)
 
-local soon = false
-for _, event in ipairs({ "SKILL_LINES_CHANGED", "BAG_UPDATE_DELAYED" }) do
-	ns.On(event, function()
-		if soon or not window or not window:IsShown() then return end
-		soon = true
-		C_Timer.After(0.5, function()
-			soon = false
-			if window:IsShown() then window.Refresh() end
-		end)
+-- Une rafale d'événements ne compte qu'une fois.
+local soon, whole = false, false
+local function Soon(all)
+	whole = whole or all
+	if soon or not (window and window:IsShown() or list and list:IsVisible()) then return end
+	soon = true
+	C_Timer.After(0.5, function()
+		soon = false
+		MarkList()
+		if window and window:IsShown() then if whole then window.Again() else window.Refresh() end end
+		whole = false
 	end)
+end
+for event, all in pairs({ SKILL_LINES_CHANGED = true, PLAYER_EQUIPMENT_CHANGED = true, PLAYER_LEVEL_UP = true, BAG_UPDATE_DELAYED = false, TRADE_SKILL_LIST_UPDATE = false }) do
+	ns.On(event, function() Soon(all) end)
 end
 
 ns.NewModule({
@@ -444,14 +989,20 @@ ns.NewModule({
 	art = "warrior-arms",
 	group = L["Personnage"],
 	name = L["Métiers"],
-	desc = L["Le chemin le moins cher pour monter un métier de fabrication : quoi fabriquer, combien, à quel prix, et les composants qui te manquent dans ta liste d'achats. |cffffd15c/ph metiers|r ouvre la fenêtre."],
+	desc = L["Le chemin le moins cher pour monter un métier de fabrication : quoi fabriquer, combien, à quel prix, et les composants qui te manquent dans ta liste d'achats. Aussi l'équipement que tes métiers peuvent te fabriquer, et la chance de progresser de chaque recette dans la fenêtre du jeu. |cffffd15c/ph metiers|r ouvre la fenêtre."],
 	default = true,
 	conflicts = { "skillupforever" },
 	options = {
-		{ key = "button", name = L["Bouton au-dessus de la fenêtre des métiers"], default = true },
+		{ key = "chance", name = L["Chances de progresser dans la fenêtre des métiers"], default = true },
+		{ key = "button", name = L["Boutons au-dessus de la fenêtre des métiers"], default = true },
 	},
-	Changed = function() if button then button:SetShown(ns.Opt(KEY, "button")) end end,
+	Changed = function()
+		if button then button:SetShown(ns.Opt(KEY, "button")) end
+		MarkList()
+	end,
+	Enable = MarkList,
 	Disable = function()
+		MarkList()
 		if window then window:Hide() end
 		if button then button:Hide() end
 	end,

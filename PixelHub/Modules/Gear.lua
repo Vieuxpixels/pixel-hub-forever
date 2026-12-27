@@ -10,7 +10,8 @@ local ARROW = "bags-greenarrow"
 
 ---------------------------------------------------------------- ce que vaut un point de chaque statistique
 -- Les poids sont dans GearWeights.lua (médiane de quatre sources publiques sur Forever, par palier de niveau).
--- str agi sta int spi ; ap / rap / fap : puissance d'attaque (mêlée, distance, féline) ; sp : sorts et soins ; sd : dégâts des sorts ; heal : soins ;
+-- str agi sta int spi ; ap / rap / fap : puissance d'attaque (mêlée, distance, formes de druide) ; sp : sorts et soins ; sd : dégâts des sorts ; heal : soins ;
+-- holy fire nature frost shadow arcane : dégâts d'une école ; critm crits critr, hitm hits hitr : en mêlée, avec les sorts, à distance ;
 -- mp5 ; arm : armure ; def / block : défense, valeur de blocage ; dps, odps, rdps : arme principale, secondaire, à distance ;
 -- crit hit haste exp dodge parry blockr : en score, comme le jeu les transmet.
 -- Dans l'ordre des arbres du jeu. role : à défaut de talents lisibles. usual : la spécialisation supposée sans aucun point.
@@ -40,7 +41,6 @@ local function Weights(who)
 			if n == step then w[stat] = tonumber(value) end
 		end
 	end
-	w.fap = w.ap
 	tuned[key .. step] = w
 	return w
 end
@@ -52,7 +52,10 @@ local STATS = {
 	ITEM_MOD_SPELL_HEALING_DONE_SHORT = "heal", ITEM_MOD_MANA_REGENERATION_SHORT = "mp5", ITEM_MOD_POWER_REGEN0_SHORT = "mp5",
 	RESISTANCE0_NAME = "arm", ITEM_MOD_DEFENSE_SKILL_RATING_SHORT = "def", ITEM_MOD_BLOCK_VALUE_SHORT = "block",
 	ITEM_MOD_DAMAGE_PER_SECOND_SHORT = "dps", ITEM_MOD_CRIT_RATING_SHORT = "crit", ITEM_MOD_HIT_RATING_SHORT = "hit",
-	ITEM_MOD_CRIT_MELEE_RATING_SHORT = "crit", ITEM_MOD_HIT_MELEE_RATING_SHORT = "hit", ITEM_MOD_CRIT_SPELL_RATING_SHORT = "crit", ITEM_MOD_HIT_SPELL_RATING_SHORT = "hit",
+	ITEM_MOD_CRIT_MELEE_RATING_SHORT = "critm", ITEM_MOD_HIT_MELEE_RATING_SHORT = "hitm", ITEM_MOD_CRIT_SPELL_RATING_SHORT = "crits", ITEM_MOD_HIT_SPELL_RATING_SHORT = "hits",
+	ITEM_MOD_CRIT_RANGED_RATING_SHORT = "critr", ITEM_MOD_HIT_RANGED_RATING_SHORT = "hitr",
+	ITEM_MOD_HOLY_DAMAGE_DONE_SHORT = "holy", ITEM_MOD_FIRE_DAMAGE_DONE_SHORT = "fire", ITEM_MOD_NATURE_DAMAGE_DONE_SHORT = "nature",
+	ITEM_MOD_FROST_DAMAGE_DONE_SHORT = "frost", ITEM_MOD_SHADOW_DAMAGE_DONE_SHORT = "shadow", ITEM_MOD_ARCANE_DAMAGE_DONE_SHORT = "arcane",
 	ITEM_MOD_EXPERTISE_RATING_SHORT = "exp", ITEM_MOD_HASTE_RATING_SHORT = "haste", ITEM_MOD_DODGE_RATING_SHORT = "dodge", ITEM_MOD_PARRY_RATING_SHORT = "parry", ITEM_MOD_BLOCK_RATING_SHORT = "blockr",
 }
 -- Types d'armes et d'armures par classe (sous-classes du jeu). heavy : l'armure apprise au niveau 40.
@@ -86,57 +89,109 @@ local function Uses(who, class, sub, place)
 	return sub <= (who.level >= 40 and can.heavy or can.armor)
 end
 
--- Points de score pour 1 % (WoWSims Forever). Le jeu affiche des pour cent mais transmet des scores.
-local RATING = { crit = 14, hit = 10, haste = 10, exp = 10, dodge = 12, parry = 15, blockr = 5 }
-
--- « Équipé : augmente vos chances d'infliger un coup critique de 1% » : le texte affiché fait foi, il n'est pas toujours dans les statistiques.
--- Ces mots suivent la langue du jeu, pas celle choisie pour Pixel-Hub.
-local FR = ns.client == "fr"
--- Le jeu français écrit « Equipé : », sans accent : on part de son propre texte.
-local ON_EQUIP = (ITEM_SPELL_TRIGGER_ONEQUIP or (FR and "Equipé" or "Equip")):lower():gsub("[%s\194\160:]+$", "")
-local LINES = FR and { { "critique", "crit" }, { "toucher", "hit" }, { "expertise", "exp" }, { "hâte", "haste" }, { "esquive", "dodge" }, { "parade", "parry" }, { "parer", "parry" }, { "bloquer", "blockr" } }
-	or { { "critical", "crit" }, { "hit", "hit" }, { "expertise", "exp" }, { "haste", "haste" }, { "dodge", "dodge" }, { "parry", "parry" }, { "block", "blockr" } }
-local function FromText(link)
-	local out = {}
-	local tip = C_TooltipInfo and C_TooltipInfo.GetHyperlink and C_TooltipInfo.GetHyperlink(link)
-	for _, line in ipairs(tip and tip.lines or {}) do
-		local text = ns.Readable(line.leftText)
-		text = type(text) == "string" and text:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""):lower()
-		-- Seulement les effets permanents : ni « Utiliser », ni bonus temporaire, ni bonus d'ensemble.
-		if text and (text:sub(1, #ON_EQUIP) == ON_EQUIP or text:find("^%+")) and not text:find(" sec") then
-			local digits = text:match("(%d+[.,]?%d*)%s*%%") or text:match("(%d+[.,]?%d*)\194\160%%")
-			local amount = digits and tonumber((digits:gsub(",", ".")))
-			for _, l in ipairs(amount and LINES or {}) do
-				if text:find(l[1], 1, true) then
-					out[l[2]] = (out[l[2]] or 0) + amount * RATING[l[2]]
-					break
-				end
-			end
-		end
-	end
-	return out
+-- Statistiques qui ne servent pas à tout le monde. Les écoles de magie comptent comme des dégâts des sorts, pour la spécialisation qui s'en sert.
+local FIGHTS = { WARRIOR = true, ROGUE = true, HUNTER = true, ["PALADIN/protection"] = true, ["PALADIN/retribution"] = true, ["SHAMAN/enhancement"] = true, ["DRUID/feral"] = true }
+local SCHOOLS = { holy = {}, fire = {}, nature = {}, frost = {}, shadow = {}, arcane = {} }
+for spec, list in pairs({ ["PRIEST/shadow"] = "shadow", ["WARLOCK/affliction"] = "shadow", ["WARLOCK/demonology"] = "shadow", ["WARLOCK/destruction"] = "shadow fire", ["MAGE/arcane"] = "arcane", ["MAGE/fire"] = "fire",
+	["MAGE/frost"] = "frost", ["DRUID/balance"] = "nature arcane", ["SHAMAN/elemental"] = "nature", ["SHAMAN/enhancement"] = "nature", ["PALADIN/retribution"] = "holy", ["PALADIN/protection"] = "holy" }) do
+	for school in list:gmatch("%a+") do SCHOOLS[school][spec] = true end
 end
 
+-- Ce que devient une statistique pour ce personnage : son nom dans les poids, deux noms pour la puissance des sorts, rien si elle ne lui sert pas.
+local function Useful(stat, who)
+	local spec = who.class .. "/" .. SPECS[who.class][who.spec][2]
+	if stat == "sp" then return "sd", "heal" end
+	if SCHOOLS[stat] then return SCHOOLS[stat][spec] and stat or nil end
+	if stat == "fap" then return spec == "DRUID/feral" and "ap" or nil end
+	local base, how = stat:match("^(crit)([msr])$")
+	if not base then base, how = stat:match("^(hit)([msr])$") end
+	if not base then return stat end
+	local fights = FIGHTS[who.class] or FIGHTS[spec]
+	if how == "m" and fights or how == "s" and not fights or how == "r" and who.class == "HUNTER" then return base end
+end
+
+-- La valeur d'un lot de statistiques. Dégâts et soins ensemble valent de la puissance des sorts.
+local function Worth(stats, who, weights)
+	local total, damage, heal = 0, stats.sd or 0, stats.heal or 0
+	local both = damage > 0 and heal > 0 and math.min(damage, heal) or 0
+	for stat, amount in pairs(stats) do
+		if stat == "sd" or stat == "heal" then amount = amount - both end
+		total = total + amount * (weights[SCHOOLS[stat] and "sd" or stat] or 0)
+	end
+	return total + both * (weights.sp or 0)
+end
+
+local late -- vrai si la dernière comparaison s'est faite sans tous les textes : le jeu les envoie un peu après
 local notes = {} -- lien .. classe .. spé .. main -> note
 local function Score(link, who, off)
 	if not link then return 0 end
 	local key = link .. "|" .. who.class .. who.spec .. "/" .. (who.level or 60) .. (off and "o" or "")
 	if notes[key] then return notes[key] end
-	local stats = C_Item.GetItemStats(link)
-	if type(stats) ~= "table" then return nil end -- pas encore chargé par le jeu
+	local given = C_Item.GetItemStats(link)
+	if type(given) ~= "table" then return nil end -- pas encore chargé par le jeu
 	local _, _, _, place = C_Item.GetItemInfoInstant(link)
-	local weights, total, shown = Weights(who), 0, FromText(link)
 	local far = place == "INVTYPE_RANGED" or place == "INVTYPE_RANGEDRIGHT" or place == "INVTYPE_THROWN"
-	for name, amount in pairs(stats) do
+	local stats, shown, seen = {}, {}, {}
+	for name, amount in pairs(given) do
 		local stat = STATS[name]
 		amount = ns.Readable(amount)
 		if stat and amount then
-			if shown[stat] then amount = 0 end -- compté juste après, d'après le texte
-			total = total + amount * (weights[stat == "dps" and (far and "rdps" or off and "odps") or stat] or 0)
+			if stat == "dps" then stat = far and "rdps" or off and "odps" or stat end
+			for _, use in pairs({ Useful(stat, who) }) do stats[use] = (stats[use] or 0) + amount end
 		end
 	end
-	for stat, amount in pairs(shown) do total = total + amount * (weights[stat] or 0) end
-	notes[key] = total
+	-- Les effets « Équipé : » s'ajoutent, sauf si la ligne affichée est une statistique que le jeu vient déjà de donner.
+	local lines, partial = ns.GearText(link)
+	for _, line in ipairs(lines) do
+		for _, use in pairs({ Useful(line[1], who) }) do
+			shown[use] = (shown[use] or 0) + line[2]
+			seen[use] = seen[use] or line[3] or math.abs((stats[use] or 0) - line[2]) < 0.5
+		end
+	end
+	for use, amount in pairs(shown) do stats[use] = seen[use] and amount or (stats[use] or 0) + amount end
+	local total = Worth(stats, who, Weights(who))
+	if partial then late = true else notes[key] = total end
+	return total
+end
+
+---------------------------------------------------------------- bonus d'ensemble
+-- GearSets.lua donne, pour chaque ensemble, ce que rapporte chaque palier. On compte les pièces portées par « who » lui-même :
+-- les lignes « Ensemble » de l'infobulle, elles, parlent toujours de tes pièces à toi.
+local function SetOf(link) return link and select(16, C_Item.GetItemInfo(link)) or nil end
+local function Id(link) return tonumber(tostring(link):match("item:(%d+)")) or link end
+
+local function SetWorth(set, pieces, who)
+	local stats = {}
+	for need, list in ns.GearSets[set]:gmatch("(%d+)([^;]+)") do
+		if tonumber(need) <= pieces then
+			for stat, amount in list:gmatch("(%a+)=(-?[%d.]+)") do
+				for _, use in pairs({ Useful(stat, who) }) do stats[use] = (stats[use] or 0) + tonumber(amount) end
+			end
+		end
+	end
+	return Worth(stats, who, Weights(who))
+end
+
+-- Ce que ces objets rapportent en bonus d'ensemble, une fois mis avec le reste de l'équipement. empty : les emplacements qu'ils prennent.
+local function Bonus(who, empty, ...)
+	local total, done = 0, {}
+	for i = 1, 2 do
+		local set = SetOf((select(i, ...)))
+		if set and ns.GearSets[set] and not done[set] then
+			done[set] = true
+			local worn, ids = 0, {} -- deux fois la même pièce ne compte qu'une fois
+			for slot = 1, 18 do
+				local link = who.gear[slot]
+				if link and not empty[slot] and SetOf(link) == set and not ids[Id(link)] then worn, ids[Id(link)] = worn + 1, true end
+			end
+			local all = worn
+			for n = 1, 2 do
+				local link = select(n, ...)
+				if link and SetOf(link) == set and not ids[Id(link)] then all, ids[Id(link)] = all + 1, true end
+			end
+			if all > worn then total = total + SetWorth(set, all, who) - SetWorth(set, worn, who) end
+		end
+	end
 	return total
 end
 
@@ -160,7 +215,9 @@ local function Compare(link, who)
 	if place == "INVTYPE_2HWEAPON" then
 		local new, a, b = Score(link, who), Score(main, who), Score(other, who, true)
 		if not new or not a or not b then return end
-		return { slot = 16, gain = new - a - b, old = a + b, empty = main == nil and other == nil }
+		local hold = { [16] = true, [17] = true }
+		local won, lost = Bonus(who, hold, link), Bonus(who, hold, main, other)
+		return { slot = 16, gain = new + won - a - b - lost, old = a + b + lost, set = won - lost, empty = main == nil and other == nil }
 	end
 	if both and slots[1] == 17 then return end -- main gauche contre arme à deux mains : pas comparable seule
 	local best
@@ -169,15 +226,20 @@ local function Compare(link, who)
 		if not (off and class == 2 and (not who.dual or both)) then
 			local new, old = Score(link, who, off), Score(who.gear[slot], who, off)
 			if not new or not old then return end
-			if not best or new - old > best.gain then best = { slot = slot, gain = new - old, old = old, empty = who.gear[slot] == nil } end
+			local won, lost = Bonus(who, { [slot] = true }, link), Bonus(who, { [slot] = true }, who.gear[slot])
+			new, old = new + won, old + lost
+			if not best or new - old > best.gain then best = { slot = slot, gain = new - old, old = old, set = won - lost, empty = who.gear[slot] == nil } end
 		end
 	end
 	return best
 end
 
+-- r.late : à redemander un peu plus tard, un effet manque encore.
 local function Judge(link, who)
+	late = nil
 	local r = Compare(link, who)
 	if not r then return end
+	r.late = late
 	r.percent = r.old > 0 and r.gain / r.old * 100 or (r.gain > 0 and 100 or 0)
 	r.better = r.gain > 0 and (r.empty or r.percent >= GAIN)
 	return r
@@ -339,6 +401,7 @@ local function OnTooltip(tooltip)
 	local text = (r.empty and r.gain > 0 or math.abs(r.percent) < 1) and L["Pour toi : "] or r.percent > 0 and L["Mieux que le tien : "] or L["Moins bien que le tien : "]
 	tooltip:AddDoubleLine(text .. Label(r) .. (need > me.level and L["  |cffffd84d(au niveau "] .. need .. ")|r" or ""),
 		SPECS[me.class][me.spec][1], 0.93, 0.91, 0.86, 0.62, 0.60, 0.56)
+	if math.abs(r.set) >= 0.5 then tooltip:AddLine(r.set > 0 and L["Compte un bonus d'ensemble en plus"] or L["Compte un bonus d'ensemble perdu"], 0.62, 0.60, 0.56) end
 end
 
 ---------------------------------------------------------------- sacs : flèches et meilleur objet
@@ -382,6 +445,8 @@ end
 
 local skipped = {} -- « plus tard » : jusqu'à la fin de la session
 
+local waiting = false -- un objet du sac attend un texte du jeu
+
 -- Le meilleur gain disponible dans tes sacs.
 local function BestInBags()
 	local best
@@ -391,7 +456,9 @@ local function BestInBags()
 			local link = info and ns.Readable(info.hyperlink)
 			if link and not skipped[link] and C_Item.IsEquippableItem(link) and Wearable(link) then
 				local r = Judge(link, me)
-				if r and r.better and (not best or r.gain > best.r.gain) then
+				-- Un effet pas encore chargé : ni proposé ni mis d'office sur une note incomplète, on repasse juste après.
+				if r and r.late then waiting = true end
+				if r and r.better and not r.late and (not best or r.gain > best.r.gain) then
 					best = { link = link, bag = bag, place = slot, r = r, icon = info.iconFileID,
 						-- 2 : se lie quand on l'équipe. Un objet ordinaire (0) ne se lie jamais.
 						binds = info.isBound ~= true and select(14, C_Item.GetItemInfo(link)) == 2 }
@@ -484,7 +551,7 @@ ns.On("PLAYER_EQUIPMENT_CHANGED", function(slot)
 	local better = false
 	if new and slot >= 11 and slot <= 14 then -- bagues et bijoux : l'emplacement exact, pas le plus faible des deux
 		local a, b = Score(new, me), Score(old, me)
-		better = a ~= nil and b ~= nil and a > b
+		better = a ~= nil and b ~= nil and a + Bonus(me, { [slot] = true }, new) > b + Bonus(me, { [slot] = true }, old)
 	elseif new then
 		local r = Judge(new, me)
 		better = r ~= nil and r.gain > 0
@@ -497,7 +564,7 @@ ns.On("PLAYER_EQUIPMENT_CHANGED", function(slot)
 end)
 
 ---------------------------------------------------------------- mise à jour
-local pending = false
+local pending, again = false, 0
 local function Later()
 	if pending or not ns.Active(KEY) then return end
 	pending = true
@@ -505,14 +572,20 @@ local function Later()
 		pending = false
 		if not ns.Active(KEY) then return end
 		ReadMe()
+		waiting = false
 		MarkAll()
 		Consider()
 		if ns.LootChanged then ns.LootChanged() end
+		if waiting and again < 10 then
+			again = again + 1
+			Later()
+		end
 	end)
 end
-ns.On("PLAYER_ENTERING_WORLD", Later)
-ns.On("PLAYER_EQUIPMENT_CHANGED", Later)
-ns.On("BAG_UPDATE_DELAYED", Later)
+local function Anew() again = 0; Later() end
+ns.On("PLAYER_ENTERING_WORLD", Anew)
+ns.On("PLAYER_EQUIPMENT_CHANGED", Anew)
+ns.On("BAG_UPDATE_DELAYED", Anew)
 ns.On("PLAYER_LEVEL_UP", Later)
 ns.On("PLAYER_REGEN_ENABLED", Later)
 ns.On("TRAIT_CONFIG_UPDATED", Later)

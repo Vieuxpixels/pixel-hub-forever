@@ -8,6 +8,8 @@
 
 One hub instead of a pile of addons, for World of Warcraft: Forever (client 1.60.1). Auction house, gear upgrades, walking routes, fishing, mail, loot rolls and more, in English and French. Type `/ph` in game.
 
+**[Get it on CurseForge](https://www.curseforge.com/wow/addons/pixel-hub-forever)** · **[Watch the video (1:38)](https://youtu.be/Q9QXSVST6sw)**
+
 | Horde | Alliance |
 | --- | --- |
 | ![Hub, Horde side](.github/images/horde.jpg) | ![Hub, Alliance side](.github/images/alliance.jpg) |
@@ -25,10 +27,15 @@ My game runs in French, so item, quest and place names show in French. On an Eng
 - **Gathering**: beacons over herbs, veins and chests, spots on the map, a 76-slot album, fishing with one key
 - **Gear**: is this item better than mine, and where to find the next upgrade (quest, vendor, dungeon or auction)
 - **Gold**: auction house with price history, bag sorting, the cheapest way to level a profession
+- **New in 0.36.2 (beta)**: skill-up chances in the game's profession window, gear you can craft for yourself, gold per hour, best hours to sell, prices shared with your guild (off by default), and "Equip:" effects and set bonuses counted in every comparison
 - **Group**: loot roll history and an end-of-dungeon podium
 - **Comfort**: info bar, minimap button drawer, windows you can move, mail, spell ranks, graphics presets, error log
 
 ## Install
+
+**The easy way:** get it from [CurseForge](https://www.curseforge.com/wow/addons/pixel-hub-forever). With the CurseForge app, installing takes one click and updates follow.
+
+**By hand:**
 
 1. Close the game.
 2. Go to the [Releases](../../releases) page and download `PixelHub-X.zip`, under "Assets". Not "Source code": GitHub adds that one by itself, and the game won't load it as is.
@@ -42,8 +49,6 @@ My game runs in French, so item, quest and place names show in French. On an Eng
 **Nothing shows up?** The most common cause is one folder too many, like `AddOns/PixelHub-X/PixelHub`. PixelHub has to sit directly inside `AddOns`.
 
 Want the matching interface too? [Pixel-UI Forever](https://github.com/Vieuxpixels/pixel-ui-forever) installs the same way. Each one works without the other.
-
-CurseForge will be the easy way once the page is approved there. It isn't yet.
 
 ## Chat commands
 
@@ -99,6 +104,8 @@ Un seul hub à la place d'une pile d'addons, pour World of Warcraft: Forever (cl
 
 Les images plus haut montrent l'addon en anglais ; sur un client français, tout est en français.
 
+**[Télécharger sur CurseForge](https://www.curseforge.com/wow/addons/pixel-hub-forever)** · **[Voir la vidéo (1 min 38)](https://youtu.be/KBXqB-bRySM)**
+
 ## Ce qu'il y a dedans
 
 27 modules, chacun avec son interrupteur. Coupe ceux dont tu ne veux pas, les autres continuent de marcher. Les couleurs suivent ta faction.
@@ -107,10 +114,15 @@ Les images plus haut montrent l'addon en anglais ; sur un client français, tout
 - **Récolte** : balises au-dessus des plantes, des filons et des coffres, emplacements sur la carte, album de 76 cases, pêche avec une seule touche
 - **Équipement** : cet objet est-il mieux que le mien, et où trouver la prochaine amélioration (quête, marchand, donjon ou enchères)
 - **Or** : hôtel des ventes avec l'historique des prix, tri des sacs, chemin le moins cher pour monter un métier
+- **Nouveau dans la 0.36.2 (bêta)** : chances de progresser dans la fenêtre des métiers du jeu, équipement à te fabriquer, or par heure, meilleures heures de vente, prix partagés avec ta guilde (éteint par défaut), effets « Équipé : » et bonus d'ensemble comptés dans chaque comparaison
 - **Groupe** : historique des jets de butin et podium de fin de donjon
 - **Confort** : barre d'infos, tiroir pour les boutons de la minicarte, fenêtres déplaçables, courrier, rangs de sorts, réglages graphiques, journal d'erreurs
 
 ## Installation
+
+**Le plus simple :** passe par [CurseForge](https://www.curseforge.com/wow/addons/pixel-hub-forever). Avec l'application CurseForge, l'installation se fait en un clic et les mises à jour suivent.
+
+**À la main :**
 
 1. Ferme le jeu.
 2. Va sur la page [Releases](../../releases) et télécharge `PixelHub-X.zip`, sous « Assets ». Pas « Source code » : GitHub l'ajoute tout seul, et le jeu ne le charge pas tel quel.
@@ -124,8 +136,6 @@ Les images plus haut montrent l'addon en anglais ; sur un client français, tout
 **Rien ne s'affiche ?** Le plus souvent, il y a un dossier de trop, comme `AddOns/PixelHub-X/PixelHub`. PixelHub doit être directement dans `AddOns`.
 
 Tu veux aussi l'interface assortie ? [Pixel-UI Forever](https://github.com/Vieuxpixels/pixel-ui-forever) s'installe de la même façon. Chacun marche sans l'autre.
-
-CurseForge sera le plus simple une fois la page validée là-bas. Ce n'est pas encore le cas.
 
 ## Commandes du chat
 

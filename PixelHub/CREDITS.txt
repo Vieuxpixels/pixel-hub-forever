@@ -12,9 +12,12 @@ Stat weights (Modules/GearWeights.lua) are the median of four public sources, re
 2. Levelling stat weights: sam-dumont/wow-mcp (https://github.com/sam-dumont/wow-mcp) - GPL-3.0
 3. WoWSims Forever (https://github.com/wowsims/forever) - MIT, text below
 4. Priority tables of https://wowhandbook.com (values only)
+Set bonuses (Modules/GearSets.lua): facts from the game client's own tables, through sam-dumont/wow-mcp (GPL-3.0) and WoWSims Forever (MIT), build 1.60.1.71542.
+Wording of "Equip:" effects (Modules/GearText.lua): the game's own spell texts, checked in French against the locale files of RatingBuster (https://github.com/raethkcj/RatingBuster); none of its code is used.
 The statistic numbers of the Report module come from Forever IRS - MIT, Copyright (c) 2026 Forever IRS contributors (same licence text).
 Library books (Modules/Books.lua): titles, quests and positions from ForeverDB, see PixelHub_Resources/CREDITS.txt.
 Item uses, quest titles and recipes (PixelHub_Uses): ForeverDB, GPL-3.0, see PixelHub_Resources/CREDITS.txt.
+Skill-up chances and craftable gear (Modules/Crafts.lua): the idea, the chance formula and the safe way to write on the game's recipe rows come from SkillUp Forever by Cillian Berragan (https://github.com/cjber/skillup-forever) - GPL-3.0-or-later. The code was written for Pixel-Hub.
 Secrets (Modules/Secrets.lua): quests, items and positions from ForeverDB; the steps were found by the community and documented among others by Forever Secrets (Loyftwa). Texts written for Pixel-Hub.
 Boat, zeppelin, airship and tram stops (Modules/TravelData.lua): positions from OpenMap - MIT, Copyright (c) 2026 OpenMap contributors (same licence text as below). Quest places in the same file: ForeverDB, GPL-3.0, see PixelHub_Resources/CREDITS.txt.
 The walking engine and terrain have their own CREDITS.txt in PixelHub_Terrain.

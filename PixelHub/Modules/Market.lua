@@ -61,13 +61,14 @@ function M.History(id)
 end
 
 -- low : prix le plus bas ; ref : prix courant de l'ensemble des annonces (nil si on ne connaît que le plus bas).
-local function Record(id, low, ref, count, t, key)
+-- guild : prix reçu d'un membre de la guilde, et non lu à l'hôtel des ventes.
+local function Record(id, low, ref, count, t, key, guild)
 	local items = Items(key)
 	low = math.floor(low + 0.5)
 	if low <= 0 then return end
 	local r = items[id]
 	if not r then r = {}; items[id] = r end
-	if not r.t or t >= r.t then r.p, r.t, r.q = low, t, count end
+	if not r.t or t >= r.t then r.p, r.t, r.q, r.g = low, t, count, guild end
 	usual[id] = nil
 	if not ref then return end
 	ref = math.floor(ref + 0.5)
@@ -85,16 +86,23 @@ local function Record(id, low, ref, count, t, key)
 	r.h = table.concat(days, ";")
 end
 
+local function Middle(list)
+	table.sort(list)
+	local n = #list
+	return n > 0 and (list[math.floor((n + 1) / 2)] + list[math.ceil((n + 1) / 2)]) / 2 or nil, n
+end
+
+local function Median(r)
+	local refs = {}
+	for ref in (r and r.h or ""):gmatch("%d+:(%d+):%d+:%d+") do table.insert(refs, tonumber(ref)) end
+	return Middle(refs)
+end
+
 -- Prix habituel : médiane des jours connus. Renvoie aussi le nombre de jours.
 function M.Usual(id)
 	local u = usual[id]
 	if not u then
-		local refs = {}
-		for _, d in ipairs(M.History(id)) do table.insert(refs, d.ref) end
-		table.sort(refs)
-		local n = #refs
-		local value = n > 0 and (refs[math.floor((n + 1) / 2)] + refs[math.ceil((n + 1) / 2)]) / 2 or nil
-		u = { value, n }
+		u = { Median(Items()[id]) }
 		usual[id] = u
 	end
 	return u[1], u[2]
@@ -103,6 +111,56 @@ end
 function M.Price(id)
 	local r = Items()[id]
 	if r then return r.p, r.t, r.q end
+end
+
+function M.FromGuild(id)
+	local r = Items()[id]
+	return r and r.g or false
+end
+
+---------------------------------------------------------------- meilleures heures
+-- La journée est coupée en huit tranches de trois heures (heure du joueur). Chaque relevé complet y note le prix
+-- du moment en pourcentage du prix habituel : la tendance de fond ne fausse donc pas la comparaison entre les heures.
+-- s = « tranche:pourcentage:relevés;... ». Au-delà de MOST relevés, les plus anciens s'effacent peu à peu.
+local PART, MOST, CLEAR = 3, 20, 0.03
+M.PART = PART
+
+local function Slot(t) return math.floor(tonumber(date("%H", t)) / PART) + 1 end
+
+-- into : la fiche d'un objet, ou l'hôtel des ventes entier.
+local function Mark(into, percent, t)
+	local slot, list, done = Slot(t), {}, false
+	percent = math.max(20, math.min(500, percent))
+	for k, was, n in (into.s or ""):gmatch("(%d+):([%d.]+):(%d+)") do
+		k, was, n = tonumber(k), tonumber(was), tonumber(n)
+		if k == slot then
+			was, n, done = (was * n + percent) / (n + 1), math.min(MOST, n + 1), true
+		end
+		table.insert(list, ("%d:%.1f:%d"):format(k, was, n))
+	end
+	if not done then table.insert(list, ("%d:%.1f:1"):format(slot, percent)) end
+	into.s = table.concat(list, ";")
+end
+
+-- { parts = { [tranche] = pourcentage }, known = tranches sûres, best = tranche, gain = écart avec la moyenne }.
+-- Il faut trois tranches vues au moins deux fois, et un écart net, pour donner un conseil. Sans objet : tout l'hôtel des ventes.
+function M.Hours(id)
+	local items, market = Items()
+	local out, sum, top = { parts = {}, known = 0 }, 0, nil
+	local from = market
+	if id then from = items[id] end
+	for k, percent, n in (from and from.s or ""):gmatch("(%d+):([%d.]+):(%d+)") do
+		k, percent = tonumber(k), tonumber(percent)
+		if tonumber(n) >= 2 then
+			out.parts[k], out.known, sum = percent, out.known + 1, sum + percent
+			if not top or percent > out.parts[top] then top = k end
+		end
+	end
+	if out.known >= 3 then
+		out.gain = out.parts[top] / (sum / out.known) - 1
+		if out.gain >= CLEAR then out.best = top end
+	end
+	return out
 end
 
 -- Encore en vente ? Un prix plus vieux que le dernier scan complet : le scan ne l'a pas revu, il est parti.
@@ -308,7 +366,7 @@ local function Deals(id, rows, into)
 end
 
 local function Finish(lots)
-	local ids, now, deals = {}, time(), {}
+	local ids, now, deals, found, ratios = {}, time(), {}, {}, {}
 	for id in pairs(lots) do table.insert(ids, id) end
 	local i = 0
 	local function Step()
@@ -317,7 +375,14 @@ local function Finish(lots)
 			i = i + 1
 			local id = ids[i]
 			local low, ref, total = Summary(lots[id])
+			-- Comparé aux jours déjà connus, avant d'y ajouter celui-ci.
+			local value, days = M.Usual(id)
 			Record(id, low, ref, total, now)
+			if value and days >= 2 then
+				Mark(Items()[id], ref / value * 100, now)
+				table.insert(ratios, ref / value * 100)
+			end
+			table.insert(found, { id, low, ref, total })
 			Deals(id, lots[id], deals)
 			if debugprofilestop() > stop then
 				Status("reading", 0.7 + 0.3 * i / #ids)
@@ -328,9 +393,11 @@ local function Finish(lots)
 		for n = #deals, 201, -1 do deals[n] = nil end
 		local _, market = Items()
 		market.deals, market.scan, market.count = deals, now, #ids
+		if #ratios >= 50 then Mark(market, (Middle(ratios)), now) end
 		M.Changed()
 		Status("idle")
 		ns.Print((L["hôtel des ventes scanné : %d objets, %d bonne(s) affaire(s)."]):format(#ids, #deals))
+		M.Share(found, now)
 	end
 	Step()
 end
@@ -341,6 +408,7 @@ function M.Scan()
 	Status("waiting", 0)
 	M.Log(L["scan demandé"])
 	Store().lastFull = time()
+	M.scanned = M.neutral
 	AH.ReplicateItems()
 	C_Timer.After(30, function()
 		if M.state == "waiting" then
@@ -388,7 +456,8 @@ end)
 local function Skills()
 	local list = {}
 	for _, index in pairs({ GetProfessions() }) do
-		local _, _, rank, _, _, _, line = GetProfessionInfo(index)
+		local name, _, rank, _, _, _, line = GetProfessionInfo(index)
+		line = ns.CraftLine(line, name) or line
 		if line then list[line] = rank end
 	end
 	return list
@@ -595,6 +664,336 @@ function M.Gold(kind)
 	return gold[kind].list
 end
 
+---------------------------------------------------------------- prix partagés avec la guilde
+-- Éteint par défaut. Après un scan complet, le prix de chaque objet part aux membres de la guilde qui ont aussi activé l'option.
+-- Un message = version, royaume (empreinte), camp, heure du scan, puis des objets : numéro, prix courant, prix le plus bas, quantité.
+-- Rien d'autre : ni or, ni sacs, ni ventes. Chaque message se suffit : en perdre un ne gêne pas les autres.
+local PREFIX, VERSION = "PixelHubHV", "1"
+local BASE, FIRST = 89, 35      -- caractères de « # » à « { », donc sans la barre « | », réservée aux liens du jeu
+local PACK, HEAD = 17, 10       -- objets par message (250 caractères au plus, le jeu en accepte 255), taille de l'en-tête
+local PACE = 1.5                -- secondes entre deux messages : le jeu en redonne un par seconde
+local LIMIT = 3000              -- objets envoyés au plus, soit 5 minutes environ ; les plus échangés d'abord
+local QUIET = 30 * 60           -- un seul envoi par demi-heure pour toute la guilde
+local DAY = 86400
+local SIDES = { A = "Alliance", H = "Horde" }
+local outbox
+
+local function Code(n, size)
+	local out = {}
+	for i = size, 1, -1 do
+		out[i] = string.char(FIRST + n % BASE)
+		n = math.floor(n / BASE)
+	end
+	return table.concat(out)
+end
+
+local function Decode(text, from, size)
+	local n = 0
+	for i = from, from + size - 1 do
+		local b = text:byte(i)
+		if not b or b < FIRST or b >= FIRST + BASE then return end
+		n = n * BASE + b - FIRST
+	end
+	return n
+end
+
+local function Realm()
+	local n = 0
+	for i = 1, #(GetRealmName() or "") do n = (n * 31 + GetRealmName():byte(i)) % BASE ^ 3 end
+	return n
+end
+
+local function Sharing() return ns.Active(KEY) and ns.Opt(KEY, "guild") and IsInGuild() or false end
+
+function M.Listen()
+	if ns.Opt(KEY, "guild") then C_ChatInfo.RegisterAddonMessagePrefix(PREFIX) else outbox = nil end
+end
+
+local function Push()
+	local box = outbox
+	if not box then return end
+	-- Option coupée, guilde quittée ou envoi trop vieux : on arrête.
+	if not Sharing() or time() - box.t > QUIET then outbox = nil return end
+	local wait = PACE
+	if InCombatLockdown() or C_ChatInfo.InChatMessagingLockdown and C_ChatInfo.InChatMessagingLockdown() then
+		wait = 10
+	else
+		local R = Enum.SendAddonMessageResult
+		local result = C_ChatInfo.SendAddonMessage(PREFIX, box[box.i], "GUILD")
+		if result == R.Success then
+			box.i = box.i + 1
+			if box.i > #box then
+				outbox = nil
+				return ns.Print((L["%d prix partagés avec ta guilde."]):format(box.count))
+			end
+		elseif result == R.AddonMessageThrottle or result == R.ChannelThrottle or result == R.AddOnMessageLockdown then
+			wait = 15
+		else
+			M.Log(L["partage arrêté, réponse du jeu : "] .. tostring(result))
+			outbox = nil
+			return
+		end
+	end
+	C_Timer.After(wait, function() if outbox == box then Push() end end)
+end
+
+-- found : { { objet, le plus bas, prix courant, quantité } }
+function M.Share(found, t)
+	-- Fenêtre fermée pendant la lecture : on ne sait plus à coup sûr de quel hôtel des ventes il s'agit.
+	if not Sharing() or M.neutral ~= M.scanned or not M.open then return end
+	local _, market = Items()
+	local camp = M.neutral and "N" or UnitFactionGroup("player") == "Alliance" and "A" or "H"
+	local function Quiet() return t - math.max(market.guild or 0, market.shared or 0) < QUIET end
+	if Quiet() then return end
+	-- Attente au hasard : si deux membres scannent en même temps, un seul envoie.
+	C_Timer.After(math.random(5, 20), function()
+		if not Sharing() or Quiet() then return end
+		market.shared = t
+		table.sort(found, function(a, b) return a[3] * a[4] > b[3] * b[4] end)
+		local box, part, most = { t = t, i = 1, count = 0 }, {}, BASE ^ 4
+		local head = VERSION .. Code(Realm(), 3) .. camp .. Code(t, 5)
+		for _, f in ipairs(found) do
+			local low, ref = math.floor(f[2] + 0.5), math.floor(f[3] + 0.5)
+			if box.count >= LIMIT then break end
+			if f[1] < BASE ^ 4 and low > 0 and ref < most then
+				table.insert(part, Code(f[1], 4) .. Code(ref, 4) .. Code(low, 4) .. Code(math.min(f[4], BASE ^ 2 - 1), 2))
+				box.count = box.count + 1
+				if #part == PACK then
+					table.insert(box, head .. table.concat(part))
+					part = {}
+				end
+			end
+		end
+		if #part > 0 then table.insert(box, head .. table.concat(part)) end
+		if #box == 0 then return end
+		outbox = box
+		Push()
+	end)
+end
+
+local fresh = 0
+ns.On("CHAT_MSG_ADDON", function(prefix, text, channel)
+	if ns.Readable(prefix) ~= PREFIX or not Sharing() or ns.Readable(channel) ~= "GUILD" then return end
+	text = ns.Readable(text)
+	if not text or text:sub(1, 1) ~= VERSION or Decode(text, 2, 3) ~= Realm() then return end
+	local camp, t, now = text:sub(5, 5), Decode(text, 6, 5), time()
+	if camp ~= "N" and not SIDES[camp] or not t or t > now + 300 or t < now - DAY then return end
+	local key = (GetRealmName() or "") .. "-" .. (SIDES[camp] or L["Neutre"])
+	local items, market = Items(key)
+	-- Nos propres messages reviennent aussi. Et un scan à nous, aussi récent, vaut mieux que celui d'un autre.
+	if t < (market.scan or 0) + COOLDOWN then return end
+	market.guild = math.max(market.guild or 0, t)
+	for i = HEAD + 1, #text - 13, 14 do
+		local id, ref, low, count = Decode(text, i, 4), Decode(text, i + 4, 4), Decode(text, i + 8, 4), Decode(text, i + 12, 2)
+		if id and ref and low and count and count > 0 and low > 0 and low <= ref and C_Item.GetItemInfoInstant(id) then
+			local r = items[id]
+			local value, days = Median(r)
+			-- Un prix sans rapport avec ce qu'on connaît est une erreur ou une blague.
+			local odd = value and days >= 3 and (ref > value * 5 or ref < value / 5)
+			if not odd and (not r or not r.t or t > r.t) then
+				Record(id, low, ref, count, t, key, true)
+				if value and days >= 2 then Mark(items[id], ref / value * 100, t) end
+			end
+		end
+	end
+	-- Les listes ne sont refaites qu'une fois, quand les messages s'arrêtent.
+	fresh = fresh + 1
+	local mine = fresh
+	C_Timer.After(10, function() if mine == fresh then M.Changed() end end)
+end)
+
+---------------------------------------------------------------- or gagné par heure
+-- Une séance compte l'or ramassé (créatures, coffres, quêtes) et les objets pillés, à leur prix de revente.
+-- Ventes, courrier et échanges sont laissés de côté : l'objet vendu a déjà été compté en le ramassant.
+local IDLE = 15 * 60            -- rien gagné depuis un quart d'heure : la séance se met en pause
+local ENOUGH = 10 * 60          -- temps passé dans une zone avant de la classer
+local wallet, busy, leftAt, ticker, last = nil, nil, -10, nil, 0
+
+-- Par personnage : { now = séance, zones = { [zone] = { t = secondes, gold = cuivre } } }
+local function Hunts()
+	local db = Store()
+	db.hunts = db.hunts or {}
+	local me = ns.Readable(UnitGUID("player")) or "?"
+	db.hunts[me] = db.hunts[me] or { zones = {} }
+	return db.hunts[me]
+end
+function M.Hunt() return Hunts().now end
+
+-- Une carte du monde, ou le nom du donjon.
+local function Place()
+	local name, kind = GetInstanceInfo()
+	name = ns.Readable(name)
+	if kind and kind ~= "none" and name then return name end
+	return ns.PlayerZone() or 0
+end
+
+local function PlaceName(zone)
+	if type(zone) == "string" then return zone end
+	local info = zone > 0 and C_Map.GetMapInfo(zone)
+	return info and info.name or L["Zone inconnue"]
+end
+
+local function Here(s)
+	local zone = Place()
+	s.zones[zone] = s.zones[zone] or { t = 0, coins = 0, items = {} }
+	return s.zones[zone]
+end
+
+-- Ce qu'un objet pillé rapporte : marchand s'il est lié, sinon le mieux des deux, commission déduite.
+function M.Gain(id)
+	local vendor = M.VendorSell(id)
+	local bind = select(14, C_Item.GetItemInfo(id))
+	if bind == Enum.ItemBind.OnAcquire or bind == Enum.ItemBind.Quest then return vendor end
+	local _, days = M.Usual(id)
+	-- Une pièce d'équipement a des bonus variables : sans recul, son prix ne veut rien dire.
+	if GEAR[select(6, C_Item.GetItemInfoInstant(id)) or 0] and days < 3 then return vendor end
+	return math.max(vendor, (Worth(id) or 0) * (1 - M.Cut()))
+end
+
+local function Value(items)
+	local sum = 0
+	for id, n in pairs(items) do sum = sum + M.Gain(id) * n end
+	return sum
+end
+
+-- Durée, or ramassé, valeur des objets, gain par heure.
+function M.HuntTotal()
+	local s = M.Hunt()
+	if not s then return 0, 0, 0, 0 end
+	local worth = Value(s.items)
+	return s.t, s.coins, worth, s.t >= 60 and (s.coins + worth) / s.t * 3600 or 0
+end
+
+local function Told() if M.OnHunt then M.OnHunt() end end
+
+local function Tick()
+	local s, now = M.Hunt(), GetTime()
+	local passed = math.min(60, now - last)
+	last = now
+	if not s or not s.run then return end
+	if not ns.Readable(UnitIsAFK("player")) then
+		s.t = s.t + passed
+		local z = Here(s)
+		z.t = z.t + passed
+		if s.t - s.seen > IDLE then
+			ns.Print(L["rien de gagné depuis un quart d'heure : séance en pause."])
+			return M.HuntRun(false)
+		end
+	end
+	Told()
+end
+
+function M.HuntRun(on)
+	local h = Hunts()
+	if ticker then
+		ticker:Cancel()
+		ticker = nil
+	end
+	if on then
+		h.now = h.now or { at = time(), t = 0, coins = 0, items = {}, zones = {} }
+		h.now.seen, h.now.run = h.now.t, true
+		wallet, last = ns.Readable(GetMoney()), GetTime()
+		ticker = C_Timer.NewTicker(5, Tick)
+	elseif h.now and h.now.run then
+		h.now.run = false
+	end
+	Told()
+end
+
+-- Met la séance de côté : ses zones rejoignent les moyennes du personnage.
+function M.HuntStop()
+	local h = Hunts()
+	local s = h.now
+	if not s then return end
+	if not PixelHubResources then C_AddOns.LoadAddOn("PixelHub_Resources") end
+	M.HuntRun(false)
+	local t, coins, worth, rate = M.HuntTotal()
+	for zone, z in pairs(s.zones) do
+		if z.t >= 60 then
+			local all = h.zones[zone] or { t = 0, gold = 0 }
+			-- Au-delà de deux heures, le passé compte moitié moins : ton niveau et les prix changent.
+			if all.t > 7200 then all.t, all.gold = all.t / 2, all.gold / 2 end
+			all.t, all.gold = all.t + z.t, all.gold + z.coins + Value(z.items)
+			h.zones[zone] = all
+		end
+	end
+	h.now = nil
+	if t >= 60 then ns.Print((L["séance finie : %s en %s, soit %s par heure."]):format(M.Coins(coins + worth), M.Clock(t), M.Coins(rate))) end
+	Told()
+end
+
+-- Les zones qui rapportent le plus, séance en cours comprise.
+function M.HuntZones()
+	local h, all, list = Hunts(), {}, {}
+	for zone, z in pairs(h.zones) do all[zone] = { t = z.t, gold = z.gold } end
+	for zone, z in pairs(h.now and h.now.zones or {}) do
+		local a = all[zone] or { t = 0, gold = 0 }
+		a.t, a.gold = a.t + z.t, a.gold + z.coins + Value(z.items)
+		all[zone] = a
+	end
+	for zone, a in pairs(all) do
+		if a.t >= ENOUGH then table.insert(list, { name = PlaceName(zone), t = a.t, rate = a.gold / a.t * 3600 }) end
+	end
+	table.sort(list, function(a, b) return a.rate > b.rate end)
+	return list
+end
+
+-- « 1 h 05 » ou « 12 min »
+function M.Clock(t)
+	local minutes = math.floor(t / 60)
+	if minutes < 60 then return (L["%d min"]):format(minutes) end
+	return (L["%d h %02d"]):format(math.floor(minutes / 60), minutes % 60)
+end
+
+for event, key in pairs({ MERCHANT_SHOW = "merchant", AUCTION_HOUSE_SHOW = "auction", MAIL_SHOW = "mail", TRADE_SHOW = "trade" }) do
+	ns.On(event, function() busy = key end)
+end
+for event, key in pairs({ MERCHANT_CLOSED = "merchant", AUCTION_HOUSE_CLOSED = "auction", MAIL_CLOSED = "mail", TRADE_CLOSED = "trade" }) do
+	-- L'or arrive parfois juste après la fermeture.
+	ns.On(event, function() if busy == key then busy, leftAt = nil, GetTime() end end)
+end
+
+ns.On("PLAYER_MONEY", function()
+	local now = ns.Readable(GetMoney())
+	local won = now and wallet and now - wallet or 0
+	wallet = now or wallet
+	local s = won > 0 and ns.Active(KEY) and M.Hunt()
+	if not s or not s.run or busy or GetTime() - leftAt < 2 then return end
+	local z = Here(s)
+	s.coins, z.coins, s.seen = s.coins + won, z.coins + won, s.t
+end)
+
+-- « Vous recevez le butin : ... », dans la langue du jeu. Achats, courrier et fabrications ont d'autres phrases.
+local looted
+ns.On("CHAT_MSG_LOOT", function(text)
+	local s = ns.Active(KEY) and M.Hunt()
+	text = s and s.run and ns.Readable(text)
+	if not text then return end
+	if not looted then
+		looted = {}
+		for _, phrase in ipairs({ LOOT_ITEM_SELF or "", LOOT_ITEM_BONUS_ROLL_SELF or "" }) do
+			local start = phrase:match("^(.-)%%s")
+			if start and start ~= "" then table.insert(looted, start) end
+		end
+	end
+	for _, start in ipairs(looted) do
+		if text:sub(1, #start) == start then
+			local id = tonumber(text:match("|Hitem:(%d+)"))
+			if not id then return end
+			local n, z = tonumber(text:match("|h|r%s*x(%d+)")) or 1, Here(s)
+			s.items[id], z.items[id], s.seen = (s.items[id] or 0) + n, (z.items[id] or 0) + n, s.t
+			return
+		end
+	end
+end)
+
+ns.On("PLAYER_ENTERING_WORLD", function(login, reload)
+	local s = M.Hunt()
+	if not s or not s.run then return end
+	-- Après un /reload la séance continue ; après une vraie connexion elle attend le joueur.
+	if login or not ns.Active(KEY) then M.HuntRun(false) elseif reload then M.HuntRun(true) end
+end)
+
 ---------------------------------------------------------------- ouverture, reprise des anciens prix
 ns.On("AUCTION_HOUSE_SHOW", function()
 	M.open = true
@@ -637,6 +1036,11 @@ function M.Ago(t)
 	return (L["il y a %d j"]):format(s / 86400 + 0.5)
 end
 
+-- « entre 18 h et 21 h »
+function M.When(slot)
+	return (L["entre %d h et %d h"]):format((slot - 1) * PART, slot * PART)
+end
+
 function M.Coins(c)
 	if c < 0 then return "-" .. C_CurrencyInfo.GetCoinTextureString(math.floor(-c + 0.5)) end
 	return C_CurrencyInfo.GetCoinTextureString(math.floor(c + 0.5))
@@ -648,7 +1052,7 @@ ns.On("PLAYER_LOGIN", function()
 		if not id or tooltip ~= GameTooltip or not ns.Active(KEY) or not ns.Opt(KEY, "tip") then return end
 		local price, seen = M.Price(id)
 		if not price then return end
-		tooltip:AddDoubleLine(L["Hôtel des ventes |cff8c8779("] .. M.Ago(seen) .. ")|r", M.Coins(price), 1, 0.82, 0.36, 1, 1, 1)
+		tooltip:AddDoubleLine(L["Hôtel des ventes |cff8c8779("] .. (M.FromGuild(id) and L["guilde, "] or "") .. M.Ago(seen) .. ")|r", M.Coins(price), 1, 0.82, 0.36, 1, 1, 1)
 		local value, days = M.Usual(id)
 		if value and days > 1 then tooltip:AddDoubleLine(L["Prix habituel"], M.Coins(value), 0.7, 0.7, 0.7, 1, 1, 1) end
 		if IsShiftKeyDown() then
@@ -656,6 +1060,8 @@ ns.On("PLAYER_LOGIN", function()
 			if cost then tooltip:AddDoubleLine(L["Coût de fabrication"], M.Coins(cost), 0.7, 0.7, 0.7, 1, 1, 1) end
 			local size = select(8, C_Item.GetItemInfo(id)) or 1
 			if size > 1 then tooltip:AddDoubleLine(L["La pile de "] .. size, M.Coins(price * size), 0.7, 0.7, 0.7, 1, 1, 1) end
+			local hours = M.Hours(id)
+			if hours.best then tooltip:AddDoubleLine(L["Se vend plus cher"], M.When(hours.best) .. (" (+%d %%)"):format(hours.gain * 100 + 0.5), 0.7, 0.7, 0.7, 1, 1, 1) end
 		end
 	end)
 end)

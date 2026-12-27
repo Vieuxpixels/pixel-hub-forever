@@ -132,14 +132,14 @@ def spots(maps): return "".join("|%d:%s" % (m, ",".join("%d,%d" % p for p in l))
 with open(OUT, "w", encoding="utf8") as f:
     w = f.write
     w("""-- Fabriqué par PixelHub/dev/make_gear.py : ne pas modifier à la main.
--- Données : ForeverDB du %s (GPL-3.0) ; Data from ForeverDB.net (https://foreverdb.net), build 1.60.1.71542 (GPL-3.0). Voir CREDITS.txt.
+-- Données : ForeverDB du %s (GPL-3.0) ; Data from ForeverDB.net (https://foreverdb.net), build %s (GPL-3.0). Voir CREDITS.txt.
 -- items : niveau requis;niveau d'objet;qualité;classes|Q:quêtes|V<prix>:marchands|D:créature=chance en pour mille
 --         |B:donjon=chance=boss=niveau|F:métier/compétence|R:faction=rang
 -- npcs (c : créature, o : objet) : nom;niveau min;max;rang;camp ami|carte:x,y,... (en millièmes)
 -- quests : titre;niveau;niveau requis;camp;classes;quêtes d'avant;qui la donne;événement   instances : carte;x;y;r (raid)
 PixelHubGear = { build = "%s", items = {}, npcs = {}, quests = {}, instances = {} }
 local t = PixelHubGear.items
-""" % (D.meta.build, D.meta.build))
+""" % (D.meta.build, site["source"]["build"], D.meta.build))
     for i in sorted(items): w('t[%d]="%s"\n' % (i, items[i]))
     w("t = PixelHubGear.npcs\n")
     for k in sorted(used):

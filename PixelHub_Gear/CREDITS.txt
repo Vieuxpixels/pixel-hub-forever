@@ -2,11 +2,11 @@ Pixel-Hub: gear data
 ====================
 Data.lua and Names_frFR.lua combine extracts distributed under GPL-3.0 (text in PixelHub/LICENSE.txt). Generator: dev/make_gear.py, in the source repository.
 
-1. ForeverDB, CurseForge addon (version 2026.12.23), https://github.com/foreverfraddons/forever-db
-   Items, quests, vendors, creatures, professions and positions. Changes made on 2026-12-23: only weapons and armor are kept, drop
+1. ForeverDB, CurseForge addon (version 2026.12.27.348), https://github.com/foreverfraddons/forever-db
+   Items, quests, vendors, creatures, professions and positions. Changes made on 2026-12-27: only weapons and armor are kept, drop
    chances recorded on very few kills are corrected, spawn points are thinned out, and the ones missing from the maps are worked
    out from world coordinates. Original notice: PixelHub_Resources/CREDITS.txt; licences it mentions: LICENSE-*.txt in this folder.
-2. Data from ForeverDB.net (https://foreverdb.net), build 1.60.1.71542, through sam-dumont/wow-mcp (GPL-3.0)
+2. Data from ForeverDB.net (https://foreverdb.net), build 1.60.1.71619, through sam-dumont/wow-mcp (GPL-3.0)
    Boss loot, dungeon entrances and reputations. Notice and licence: NOTICE-ForeverDB.net.txt and LICENSE-ForeverDB.net.txt.
 3. WoWSims Forever (MIT), https://github.com/wowsims/forever
-   Level of the 42 items whose record is incomplete. Licence: PixelHub/CREDITS.txt.
+   Level of the 56 items whose record is incomplete. Licence: PixelHub/CREDITS.txt.

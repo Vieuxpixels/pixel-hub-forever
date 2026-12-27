@@ -13,7 +13,7 @@ It also dresses up for your faction: red and leather for the Horde, blue and ste
 
 ![My next items](items)
 
-**The auction house.** A price scan, 21-day price charts, and a "For you" column that shows how much better an item is than yours. It also warns you before you sell something way too low. When I'm broke, the Make gold tab gives me a few ideas for my level.
+**The auction house.** A price scan, 21-day price charts, and a "For you" column that shows how much better an item is than yours. It also warns you before you sell something way too low. When I'm broke, the Make gold tab gives me a few ideas for my level. New in 0.36.2 (beta): it counts what I earn per hour and in which zones, shows at what time of day prices are higher, and can share scan prices with my guild if I turn that on.
 
 ![Auction house](ah)
 
@@ -36,11 +36,11 @@ It also dresses up for your faction: red and leather for the Horde, blue and ste
 ## And the rest
 
 - Quest targets: a small sword or pouch next to the health bar of enemies your quests need, with how many are left
-- Professions: the cheapest way to level a crafting profession, with the shopping list
+- Professions: the cheapest way to level a crafting profession, with the shopping list. New in 0.36.2 (beta): the skill-up chance of every recipe in the game's own window, and a page of gear you can craft for yourself
 - Secrets: the hidden quest chains of Forever, step by step, with guidance
 - Mail: take everything in one click, attach by item type, keep your alts at hand
 - Loot rolls: who picked what, who won, and what the item is worth to you
-- Gear: green arrows in your bags, comparisons in tooltips
+- Gear: green arrows in your bags, comparisons in tooltips. New in 0.36.2 (beta): "Equip:" effects and set bonuses count too
 - Spells: what to learn next and what it costs
 - Resources: where to find ore, herbs, leather and fish, and what you need to craft things
 - The 40 library books, on the map, ticked off as you find them
@@ -75,7 +75,7 @@ None of this would exist without people who share their work: ForeverDB, Forever
 
 J'en avais assez d'empiler des addons qui ne se ressemblent pas. J'ai donc remplacé les miens un par un, et c'est devenu Pixel-Hub Forever : une seule fenêtre, 27 modules, et on coupe ceux qui ne servent pas.
 
-Hôtel des ventes avec historique des prix, prochains objets à aller chercher, trajets qui suivent les routes (et prennent le bateau, le zeppelin ou le tram quand il le faut), balises dessinées au-dessus des plantes et des filons, album de récolte à compléter, tri des sacs avec la raison de chaque avis, chemin le moins cher pour monter un métier, suites secrètes pas à pas, pêche à une touche, courrier, jets de butin, livres de bibliothèque, bilan de personnage, et un podium avec feux d'artifice à la fin des donjons (oui, c'est inutile, et c'est ce que je préfère).
+Hôtel des ventes avec historique des prix, prochains objets à aller chercher, trajets qui suivent les routes (et prennent le bateau, le zeppelin ou le tram quand il le faut), balises dessinées au-dessus des plantes et des filons, album de récolte à compléter, tri des sacs avec la raison de chaque avis, chemin le moins cher pour monter un métier (et, dans la 0.36.2 en bêta, les chances de progresser de chaque recette et l'équipement à se fabriquer), suites secrètes pas à pas, pêche à une touche, courrier, jets de butin, livres de bibliothèque, bilan de personnage, et un podium avec feux d'artifice à la fin des donjons (oui, c'est inutile, et c'est ce que je préfère).
 
 L'habillage suit votre faction, Horde ou Alliance. L'addon est entièrement en français sur un client français. Tapez **/ph** pour commencer.
 

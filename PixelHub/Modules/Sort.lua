@@ -46,7 +46,7 @@ local function Skills()
 	skills = {}
 	for _, i in pairs({ GetProfessions() }) do
 		local name, _, rank, _, _, _, line = GetProfessionInfo(i)
-		rank = ns.Readable(rank)
+		rank, line = ns.Readable(rank), ns.CraftLine(line, name) or line
 		if line and rank then skills[line] = { rank, name } end
 	end
 	return skills
@@ -144,6 +144,8 @@ local function StillUsed(id, list)
 	end
 end
 
+local waits = {} -- lien -> relectures déjà faites
+local missing, late = false, false -- fiche ou effet que le jeu n'a pas encore envoyé
 local function Gear(item)
 	if item.place == "INVTYPE_BODY" or item.place == "INVTYPE_TABARD" then return "unsure", L["une tenue : à toi de voir"] end
 	if item.quality >= 6 then return "keep", L["objet hors du commun"] end
@@ -152,6 +154,13 @@ local function Gear(item)
 	else
 		if not ns.GearSpec() then return end -- le module Équipement ne t'a pas encore lu : pas d'avis pour l'instant
 		local r = ns.GearJudge(item.link)
+		-- Un effet « Équipé : » pas encore chargé : jamais « à vendre » sur une note incomplète. Relu tout seul un peu après.
+		if r and r.late then
+			waits[item.link] = (waits[item.link] or 0) + 1
+			-- Un texte qui n'arrive jamais : on s'en tient à « à toi de voir ».
+			if waits[item.link] <= 20 then missing, late = true, true end
+			return "unsure", L["effet spécial, difficile à noter"]
+		end
 		if r and r.gain > 0 then
 			if item.need > UnitLevel("player") then return "keep", (L["mieux que ce que tu portes, au niveau %d"]):format(item.need) end
 			if r.better then return "keep", L["mieux que ce que tu portes"] end
@@ -263,7 +272,6 @@ local function Judge(item)
 end
 
 -- Un objet du sac, avec ce que le jeu en sait. nil tant que le jeu n'a pas chargé sa fiche.
-local missing = false
 local Retry -- plus bas
 local function Read(bag, slot)
 	local info = C_Container.GetContainerItemInfo(bag, slot)
@@ -281,9 +289,10 @@ local function Read(bag, slot)
 	local v = verdicts[key]
 	if not v then
 		Uses()
+		late = false
 		local way, why, value = Judge(item)
 		v = { way or "unsure", way and why or L["aucun marchand n'en veut"], value }
-		if not ns.Active("gear") or ns.GearSpec() then verdicts[key] = v end
+		if not late and (not ns.Active("gear") or ns.GearSpec()) then verdicts[key] = v end
 	end
 	item.way, item.why, item.value = v[1], v[2], v[3]
 	return item

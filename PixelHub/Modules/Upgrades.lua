@@ -137,7 +137,8 @@ local function Percent(mille) return mille >= 100 and (L["%d %%"]):format(mille 
 local function Skills()
 	local out = {}
 	for _, i in pairs({ GetProfessions() }) do
-		local _, _, rank, _, _, _, line = GetProfessionInfo(i)
+		local name, _, rank, _, _, _, line = GetProfessionInfo(i)
+		line = ns.CraftLine(line, name) or line
 		if line then out[line] = rank end
 	end
 	return out
@@ -265,6 +266,7 @@ local BATCH, TRIES = 60, 12
 local function Judge(e, level, skills)
 	local r = ns.GearJudge("item:" .. e.id)
 	if not r then return false end
+	if r.late and e.tries < TRIES then return true, true end
 	if r.better then
 		e.r, e.slot = r, SAME[r.slot] or r.slot
 		e.sources = Sources(e.id, e.raw, level, skills)
@@ -300,7 +302,9 @@ local function Step()
 			C_Item.RequestLoadItemDataByID(e.id)
 			if e.tries < TRIES then table.insert(later, e) end
 		elseif (need or 0) <= work.level and (power or 0) <= work.level + 12 then -- les données ont des fiches vides : le jeu a le dernier mot
-			Judge(e, work.level, work.skills)
+			-- Un effet « Équipé : » pas encore chargé : la note serait fausse, l'objet repasse en fin de file.
+			e.tries = e.tries + 1
+			if select(2, Judge(e, work.level, work.skills)) then table.insert(later, e) end
 		end
 	end
 	-- Ceux qu'on attend repassent en fin de file.

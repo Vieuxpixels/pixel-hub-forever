@@ -82,6 +82,7 @@ local HEADS = {
 	farm = { "Chance", L["Prix"], L["Gain moyen"] },
 	craft = { L["Coût"], L["Revente"], "Profit" },
 	vendor = { L["Achat"], L["Prix HV"], "Profit" },
+	hour = { L["Nombre"], L["Prix"], L["Valeur"] },
 }
 
 local function Against(price, value)
@@ -182,8 +183,9 @@ function Rows.sell()
 		if a.s[3] ~= b.s[3] then return a.s[3] > b.s[3] end
 		return Name(a) < Name(b)
 	end) end
+	local hours = M.Hours()
 	return list, "sell", M.open and L["Rien à vendre dans tes sacs."] or L["Ouvre l'hôtel des ventes pour voir ce que tu peux vendre."],
-		#list > 0 and L["Tes sacs valent environ "] .. Coins(total) or nil
+		#list > 0 and L["Tes sacs valent environ "] .. Coins(total) .. (hours.best and (L["   -   prix plus hauts %s (+%d %%)"]):format(M.When(hours.best), hours.gain * 100 + 0.5) or "") or nil
 end
 
 function Rows.own()
@@ -217,7 +219,23 @@ local EMPTY = {
 	vendor = L["Aucun objet de marchand à revendre avec profit aux prix connus."],
 }
 
+-- La séance en cours : ce que tu as ramassé, le plus rentable d'abord.
+local function Loot()
+	local list, s = {}, M.Hunt()
+	for id, n in pairs(s and s.items or {}) do
+		local each = M.Gain(id)
+		table.insert(list, { id = id, c = { n, Coins(each), Coins(each * n) }, s = { n, each, each * n } })
+	end
+	if not sorted then table.sort(list, function(a, b)
+		if a.s[3] ~= b.s[3] then return a.s[3] > b.s[3] end
+		return a.id < b.id
+	end) end
+	return list, "hour", s and L["Rien de ramassé pour l'instant."] or L["Démarre une séance avant de partir : ton or et ton butin seront comptés, avec ce que tu gagnes par heure."],
+		#list > 0 and L["Prix du dernier scan ou du marchand, commission déduite"] or nil
+end
+
 function Rows.gold()
+	if gain == "hour" then return Loot() end
 	local source = M.Gold(gain)
 	if not source then return {}, gain, L["Calcul en cours..."] end
 	local list = {}
@@ -611,6 +629,7 @@ local GAINS = {
 	{ "deals", L["Affaires"], "undermine", "INV_Misc_Coin_03" },
 	{ "craft", L["À fabriquer"], "forge", "Trade_BlackSmithing" },
 	{ "vendor", L["Marchands"], "infobar", "INV_Misc_Bag_08" },
+	{ "hour", L["Par heure"], "loot", "INV_Misc_PocketWatch_01" },
 }
 -- Le commissaire-priseur qui accueille : Thathung (Orgrimmar), Chilton (Hurlevent) ou Beardo, gobelin de Gadgetzan.
 local function Host()
@@ -757,13 +776,58 @@ local function Chart(id)
 		end
 	end
 	sheet.chartText:SetText(#days < 2 and L["La courbe se remplira jour après jour."] or L["Prix sur 21 jours"])
+	-- L'autre vue : une barre par tranche de trois heures, la moyenne à mi-hauteur.
+	local byHour, hours = M.Store().byHour or false, M.Hours(id)
+	for _, bar in ipairs(sheet.bars) do bar:SetShown(not byHour) end
+	local sum = 0
+	for _, percent in pairs(hours.parts) do sum = sum + percent end
+	for i, bar in ipairs(sheet.slots) do
+		local percent = hours.parts[i]
+		bar:SetShown(byHour)
+		bar.percent = percent and percent / (sum / hours.known) * 100
+		-- 25 % d'écart remplissent la barre ou la vident.
+		bar.fill:SetHeight(percent and math.max(2, math.min(52, 26 + (bar.percent - 100) * 1.04)) or 1)
+		bar.fill:SetAlpha(not percent and 0.25 or hours.best == i and 1 or 0.55)
+	end
+	sheet.flip.Label(byHour and L["Par jour"] or L["Heures"])
+	if byHour then
+		sheet.chartText:SetText(hours.best and (L["Plus cher %s (+%d %%)"]):format(M.When(hours.best), hours.gain * 100 + 0.5)
+			or hours.known >= 3 and L["Même prix à toute heure."] or L["Il faut des scans à d'autres heures."])
+	end
+end
+
+-- La séance : ce que tu gagnes par heure, et les zones où tu gagnes le plus.
+local function ShowHunt()
+	local s, panel = M.Hunt(), sheet.hunt
+	local t, coins, worth, rate = M.HuntTotal()
+	panel.rate:SetText(rate > 0 and Coins(rate) or "-")
+	panel.facts[1]:SetText(s and M.Clock(t) or "-")
+	panel.facts[2]:SetText(s and Coins(coins + worth) or "-")
+	panel.facts[3]:SetText(s and Coins(coins) or "-")
+	panel.facts[4]:SetText(s and Coins(worth) or "-")
+	panel.go.Label(not s and L["Démarrer une séance"] or s.run and L["Pause"] or L["Reprendre"])
+	panel.stop:SetShown(s ~= nil)
+	local zones = M.HuntZones()
+	for i, row in ipairs(panel.zones) do
+		local z = zones[i]
+		row:SetShown(z ~= nil)
+		if z then
+			row.name:SetText(z.name)
+			-- Sans le cuivre au-delà d'une pièce d'or : la place manque.
+			row.rate:SetText(Coins(z.rate >= 10000 and math.floor(z.rate / 100) * 100 or z.rate) .. GREY .. "  " .. M.Clock(z.t) .. "|r")
+		end
+	end
+	panel.none:SetShown(#zones == 0)
 end
 
 function ShowSheet()
 	if not sheet then return end
 	local on = pick ~= nil
 	sheet.body:SetShown(on)
-	sheet.hello:SetShown(not on)
+	local hour = not on and tab == "gold" and gain == "hour"
+	sheet.hello:SetShown(not on and not hour)
+	sheet.hunt:SetShown(hour)
+	if hour then ShowHunt() end
 	if not on then return end
 	local id, live = pick.id, M.live[pick.id]
 	sheet.icon.art:SetTexture(C_Item.GetItemIconByID(id) or "Interface\\Icons\\INV_Misc_QuestionMark")
@@ -849,8 +913,72 @@ M.OnListings = function(id)
 	Refresh()
 end
 M.OnChange = function() Refresh() end
+M.OnHunt = function()
+	if not window or not window:IsShown() or tab ~= "gold" or gain ~= "hour" then return end
+	Refresh()
+	ShowSheet()
+end
 
 ---------------------------------------------------------------- fenêtre
+local function BuildHunt()
+	local panel = CreateFrame("Frame", nil, sheet)
+	panel:SetAllPoints()
+	panel:Hide()
+	sheet.hunt = panel
+	local head = ns.Banner(panel, "loot", RIGHT - 4, 66, 0.35, 0.95)
+	head:SetPoint("TOP", 0, -2)
+	ns.Icon(head, 44, "INV_Misc_PocketWatch_01"):SetPoint("LEFT", 12, 0)
+	local title = ns.Title(head, 18)
+	title:SetPoint("LEFT", 66, 0)
+	title:SetText(L["Or gagné par heure"])
+	panel.rate = ns.Title(panel, 24, nil, "CENTER")
+	panel.rate:SetPoint("TOP", 0, -84)
+	panel.facts = {}
+	for i, label in ipairs({ L["Durée"], L["Gagné en tout"], L["Or ramassé"], L["Objets"] }) do
+		local x, y = (i - 1) % 2 * 150 + 14, -126 - math.floor((i - 1) / 2) * 36
+		local t = ns.Text(panel, 11, C.dim)
+		t:SetPoint("TOPLEFT", x, y)
+		t:SetText(label)
+		panel.facts[i] = ns.Text(panel, 13)
+		panel.facts[i]:SetPoint("TOPLEFT", x, y - 14)
+	end
+	panel.go = ns.MainButton(panel, L["Démarrer une séance"], RIGHT - 28, function()
+		local s = M.Hunt()
+		M.HuntRun(not (s and s.run))
+	end)
+	panel.go:SetPoint("TOPLEFT", 14, -206)
+	panel.stop = ns.Button(panel, L["Terminer la séance"], RIGHT - 28, M.HuntStop)
+	panel.stop:SetPoint("TOPLEFT", 14, -246)
+	ns.Rule(panel, RIGHT - 28, true):SetPoint("TOP", 0, -290)
+	local best = ns.Title(panel, 15)
+	best:SetPoint("TOPLEFT", 14, -302)
+	best:SetText(L["Tes meilleures zones, par heure"])
+	panel.zones = {}
+	for i = 1, 6 do
+		local row = CreateFrame("Frame", nil, panel)
+		row:SetSize(RIGHT - 28, 20)
+		row:SetPoint("TOPLEFT", 14, -326 - (i - 1) * 21)
+		local back = row:CreateTexture(nil, "BACKGROUND")
+		back:SetAllPoints()
+		back:SetColorTexture(1, 1, 1, i % 2 == 0 and 0.05 or 0.02)
+		row.name = ns.Text(row, 12)
+		row.name:SetPoint("LEFT", 6, 0)
+		row.name:SetWidth(126)
+		row.name:SetWordWrap(false)
+		row.rate = ns.Text(row, 12, nil, "RIGHT")
+		row.rate:SetPoint("RIGHT", -6, 0)
+		panel.zones[i] = row
+	end
+	panel.none = ns.Text(panel, 12, C.dim)
+	panel.none:SetPoint("TOPLEFT", 14, -330)
+	panel.none:SetWidth(RIGHT - 28)
+	panel.none:SetText(L["Une zone apparaît ici après dix minutes de séance."])
+	local note = ns.Text(panel, 11, C.dim)
+	note:SetPoint("BOTTOMLEFT", 14, 12)
+	note:SetWidth(RIGHT - 28)
+	note:SetText(L["Compte l'or des créatures, des coffres et des quêtes, et les objets pillés. Les ventes et le courrier n'y sont pas : ces objets ont déjà été comptés. En pause quand tu es absent."])
+end
+
 local function BuildSheet()
 	sheet = CreateFrame("Frame", nil, window)
 	sheet:SetSize(RIGHT, HEIGHT - 176)
@@ -876,6 +1004,7 @@ local function BuildSheet()
 	how:SetPoint("TOP", 0, -42)
 	how:SetWidth(RIGHT - 64)
 	how:SetText(L["Choisis un objet dans la liste pour voir son prix et ses annonces, l'acheter ou le vendre."])
+	BuildHunt()
 	local body = CreateFrame("Frame", nil, sheet)
 	body:SetAllPoints()
 	sheet.body = body
@@ -927,8 +1056,40 @@ local function BuildSheet()
 		bar:SetScript("OnLeave", function() GameTooltip:Hide() end)
 		sheet.bars[i] = bar
 	end
+	-- Meilleures heures : une barre par tranche de trois heures, à la place de la courbe.
+	sheet.slots = {}
+	for i = 1, 24 / M.PART do
+		local bar = CreateFrame("Frame", nil, body)
+		bar:SetSize(34, 54)
+		bar:SetPoint("BOTTOMLEFT", body, "TOPLEFT", 14 + (i - 1) * 37, -216)
+		bar.fill = bar:CreateTexture(nil, "ARTWORK")
+		bar.fill:SetPoint("BOTTOM")
+		bar.fill:SetWidth(34)
+		bar.fill:SetColorTexture(C.gold[1], C.gold[2], C.gold[3], 1)
+		local hour = ns.Text(bar, 10)
+		hour:SetPoint("BOTTOM", 0, 2)
+		hour:SetText((L["%d h"]):format((i - 1) * M.PART))
+		bar:EnableMouse(true)
+		bar:SetScript("OnEnter", function(self)
+			GameTooltip:SetOwner(self, "ANCHOR_TOP")
+			GameTooltip:SetText(M.When(i))
+			GameTooltip:AddLine(self.percent and (L["%d %% du prix moyen"]):format(self.percent + 0.5) or L["Pas encore assez de scans à ces heures."], 1, 1, 1)
+			GameTooltip:Show()
+		end)
+		bar:SetScript("OnLeave", function() GameTooltip:Hide() end)
+		bar:Hide()
+		sheet.slots[i] = bar
+	end
+	sheet.flip = ns.Button(body, L["Heures"], 66, function()
+		M.Store().byHour = not M.Store().byHour or nil
+		ShowSheet()
+	end)
+	sheet.flip:SetHeight(20)
+	sheet.flip:SetPoint("TOPRIGHT", -14, -218)
 	sheet.chartText = ns.Text(body, 11, C.dim)
-	sheet.chartText:SetPoint("TOPLEFT", 14, -220)
+	sheet.chartText:SetPoint("TOPLEFT", 14, -222)
+	sheet.chartText:SetWidth(RIGHT - 100)
+	sheet.chartText:SetWordWrap(false)
 	ns.Rule(body, RIGHT - 28, true):SetPoint("TOP", 0, -242)
 
 	sheet.lots = {}
@@ -1343,8 +1504,8 @@ local function Build()
 	end
 	window.gains = {}
 	for i, p in ipairs(GAINS) do
-		local b = ns.PictureTab(window, 131, 32, p[3], p[4], p[2], function() gain, offset, sorted, pick = p[1], 0, nil, nil; Refresh(); ShowSheet() end)
-		b:SetPoint("TOPLEFT", 20 + (i - 1) * 139, -156)
+		local b = ns.PictureTab(window, 104, 32, p[3], p[4], p[2], function() gain, offset, sorted, pick = p[1], 0, nil, nil; Refresh(); ShowSheet() end)
+		b:SetPoint("TOPLEFT", 20 + (i - 1) * 111, -156)
 		b.key = p[1]
 		window.gains[i] = b
 	end
@@ -1374,7 +1535,7 @@ local function Build()
 			window.counted, window.known = market.scan, count
 		end
 		window.sub:SetText((L["%s   -   %d prix connus%s"]):format(M.neutral and L["Hôtel neutre (commission 15 %)"] or ns.Alliance() and "Alliance" or "Horde",
-			window.known or 0, market.scan and L["   -   scan "] .. M.Ago(market.scan) or ""))
+			window.known or 0, (market.scan and L["   -   scan "] .. M.Ago(market.scan) or "") .. (market.guild and L["   -   guilde "] .. M.Ago(market.guild) or "")))
 		window.scan:SetShown(M.open or false)
 		window.toGame:SetShown(M.open or false)
 		local wait = M.Wait()
@@ -1441,7 +1602,13 @@ function ns.AuctionCommand(words)
 	words = strtrim(words or "")
 	if window and window:IsShown() and words == "" then return window:Hide() end
 	Open()
-	if words ~= "" then
+	local word = ns.Plain(words)
+	if word == "seance" or word == "session" then
+		Turn("gold")
+		gain = "hour"
+		Refresh()
+		ShowSheet()
+	elseif words ~= "" then
 		Turn("buy")
 		window.search:SetText(words)
 		Browse()
@@ -1474,12 +1641,22 @@ ns.NewModule({
 		{ key = "replace", name = L["Remplacer la fenêtre du jeu"], default = true },
 		{ key = "auto", name = L["Scanner à l'ouverture (une fois par quart d'heure)"], default = false },
 		{ key = "tip", name = L["Prix dans les infobulles (Maj : pile et fabrication)"], default = true },
+		{ key = "guild", name = L["Partager les prix avec ma guilde"], default = false },
 	},
+	Enable = function() M.Listen() end,
+	Changed = function() M.Listen() end,
 	Disable = function()
+		M.HuntRun(false)
 		Tuck(false)
 		if window and window:IsShown() then toNative = true; window:Hide(); toNative = false end
 	end,
-	BuildPage = function(page, anchor)
-		ns.Button(page, L["Ouvrir"], 160, function() ns.AuctionCommand() end):SetPoint("TOPLEFT", anchor, "BOTTOMLEFT", 0, -12)
+	BuildPage = function(page, anchor, width)
+		local why = ns.Text(page, 12, C.dim)
+		why:SetPoint("TOPLEFT", anchor, "BOTTOMLEFT", 0, -4)
+		why:SetWidth(width)
+		why:SetText(L["Partage : après un scan complet, envoie à ta guilde le numéro, les prix et la quantité de chaque objet, avec l'heure du scan. Ni ton or, ni tes sacs, ni tes ventes. Seuls les membres qui ont coché la même case les reçoivent, et ils voient ton nom de personnage comme pour tout message. Tu reçois leurs prix en retour."])
+		local open = ns.Button(page, L["Ouvrir"], 160, function() ns.AuctionCommand() end)
+		open:SetPoint("TOPLEFT", why, "BOTTOMLEFT", 0, -12)
+		ns.Button(page, L["Or par heure"], 160, function() ns.AuctionCommand("session") end):SetPoint("LEFT", open, "RIGHT", 10, 0)
 	end,
 })

@@ -89,7 +89,6 @@ for line, raw in u["recipes"].items():
         count += 1
         m = re.fullmatch(r"\d+/\d+/(\d+)/(\d+)/(\d+)/\d*/\d+\*\d+(\+\d+\*\d+)*", one)
         if not m: no("recette illisible", line, one)
-        elif re.match(r"(1259342|1244432)/\d+/\d+/\d+/\d+/\d", one): no("recette de Forever sans source connue, donnée comme acquise", line, one)
         elif not int(m[2]) < int(m[3]): no("couleurs de recette impossibles", line, one)
 
 weights = re.findall(r'\["(\w+/\w+)"\] = \{(.*?)\}', open(os.path.join(ROOT, "PixelHub", "Modules", "GearWeights.lua"), encoding="utf8").read())

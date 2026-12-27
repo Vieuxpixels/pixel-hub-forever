@@ -1,7 +1,7 @@
 Pixel-Hub: resources
 ====================
-Data.lua and Names_frFR.lua are extracts of ForeverDB (version 2026.12.23), https://github.com/foreverfraddons/forever-db
-Changes made on 2026-12-23: only profession items and their recipes are kept, drop chances recorded on very few kills are corrected,
+Data.lua and Names_frFR.lua are extracts of ForeverDB (version 2026.12.27.348), https://github.com/foreverfraddons/forever-db
+Changes made on 2026-12-27: only profession items and their recipes are kept, drop chances recorded on very few kills are corrected,
 spawn points are thinned out. Generator: dev/make_resources.py, in the source repository.
 The extract is distributed under GPL-3.0 (text in PixelHub/LICENSE.txt). The MIT and CC BY-SA texts mentioned below are in LICENSE-*.txt.
 The Books module (PixelHub/Modules/Books.lua) also takes book titles, quests and positions from ForeverDB 2026.12.23.

@@ -8,6 +8,8 @@
 
 One hub instead of a pile of addons, for World of Warcraft: Forever (client 1.60.1). Auction house, gear upgrades, walking routes, fishing, mail, loot rolls and more, in English and French. Type `/ph` in game.
 
+**[Get it on CurseForge](https://www.curseforge.com/wow/addons/pixel-hub-forever)** · **[Watch the video (1:38)](https://youtu.be/Q9QXSVST6sw)**
+
 | Horde | Alliance |
 | --- | --- |
 | ![Hub, Horde side](.github/images/horde.jpg) | ![Hub, Alliance side](.github/images/alliance.jpg) |
@@ -30,6 +32,10 @@ My game runs in French, so item, quest and place names show in French. On an Eng
 
 ## Install
 
+**The easy way:** get it from [CurseForge](https://www.curseforge.com/wow/addons/pixel-hub-forever). With the CurseForge app, installing takes one click and updates follow.
+
+**By hand:**
+
 1. Close the game.
 2. Go to the [Releases](../../releases) page and download `PixelHub-X.zip`, under "Assets". Not "Source code": GitHub adds that one by itself, and the game won't load it as is.
 3. Extract the zip into `World of Warcraft/_forever_/Interface/AddOns`. Create the `Interface` and `AddOns` folders if they don't exist yet.
@@ -42,8 +48,6 @@ My game runs in French, so item, quest and place names show in French. On an Eng
 **Nothing shows up?** The most common cause is one folder too many, like `AddOns/PixelHub-X/PixelHub`. PixelHub has to sit directly inside `AddOns`.
 
 Want the matching interface too? [Pixel-UI Forever](https://github.com/Vieuxpixels/pixel-ui-forever) installs the same way. Each one works without the other.
-
-CurseForge will be the easy way once the page is approved there. It isn't yet.
 
 ## Chat commands
 
@@ -99,6 +103,8 @@ Un seul hub à la place d'une pile d'addons, pour World of Warcraft: Forever (cl
 
 Les images plus haut montrent l'addon en anglais ; sur un client français, tout est en français.
 
+**[Télécharger sur CurseForge](https://www.curseforge.com/wow/addons/pixel-hub-forever)** · **[Voir la vidéo (1 min 38)](https://youtu.be/KBXqB-bRySM)**
+
 ## Ce qu'il y a dedans
 
 27 modules, chacun avec son interrupteur. Coupe ceux dont tu ne veux pas, les autres continuent de marcher. Les couleurs suivent ta faction.
@@ -112,6 +118,10 @@ Les images plus haut montrent l'addon en anglais ; sur un client français, tout
 
 ## Installation
 
+**Le plus simple :** passe par [CurseForge](https://www.curseforge.com/wow/addons/pixel-hub-forever). Avec l'application CurseForge, l'installation se fait en un clic et les mises à jour suivent.
+
+**À la main :**
+
 1. Ferme le jeu.
 2. Va sur la page [Releases](../../releases) et télécharge `PixelHub-X.zip`, sous « Assets ». Pas « Source code » : GitHub l'ajoute tout seul, et le jeu ne le charge pas tel quel.
 3. Décompresse le zip dans `World of Warcraft/_forever_/Interface/AddOns`. Crée les dossiers `Interface` et `AddOns` s'ils n'existent pas encore.
@@ -124,8 +134,6 @@ Les images plus haut montrent l'addon en anglais ; sur un client français, tout
 **Rien ne s'affiche ?** Le plus souvent, il y a un dossier de trop, comme `AddOns/PixelHub-X/PixelHub`. PixelHub doit être directement dans `AddOns`.
 
 Tu veux aussi l'interface assortie ? [Pixel-UI Forever](https://github.com/Vieuxpixels/pixel-ui-forever) s'installe de la même façon. Chacun marche sans l'autre.
-
-CurseForge sera le plus simple une fois la page validée là-bas. Ce n'est pas encore le cas.
 
 ## Commandes du chat
 

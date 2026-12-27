@@ -21,11 +21,11 @@ It also dresses up for your faction: red and leather for the Horde, blue and ste
 
 **Gathering.** A glowing drawing floats above the nearest herb, vein, chest or skinnable beast, colored by how likely you are to get a skill point. I had 82 of them drawn for the addon. The frame follows your race, bones for the Undead, gears for Gnomes, and changes for the holidays. What you gather goes into an album you fill up over time, with your totals and what your session is worth.
 
-![Gathering album, in French](https://raw.githubusercontent.com/Vieuxpixels/pixel-hub-forever/main/.github/images/album.jpg)
+![Gathering album](https://raw.githubusercontent.com/Vieuxpixels/pixel-hub-forever/main/.github/images/album.jpg)
 
 **Cleaning my bags.** Every item gets an answer, keep, vendor, auction house or throw away, and the reason why: a quest you are on, a profession, better gear than yours, or just junk. Selling takes one click at a merchant, 12 items at a time, so you can buy it all back. When it isn't sure, it says so and leaves it to you.
 
-![Bag sorting, in French](https://raw.githubusercontent.com/Vieuxpixels/pixel-hub-forever/main/.github/images/bags.jpg)
+![Bag sorting](https://raw.githubusercontent.com/Vieuxpixels/pixel-hub-forever/main/.github/images/bags.jpg)
 
 **Fishing with one key.** The same key casts and reels in. Your weapons come back if something attacks you.
 

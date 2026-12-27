@@ -12,8 +12,10 @@ One hub instead of a pile of addons, for World of Warcraft: Forever (client 1.60
 | --- | --- |
 | ![Hub, Horde side](.github/images/horde.jpg) | ![Hub, Alliance side](.github/images/alliance.jpg) |
 | ![My next items](.github/images/items.jpg) | ![Dungeon podium](.github/images/podium.jpg) |
-| ![Gathering album, in French](.github/images/album.jpg) | ![Bag sorting, in French](.github/images/bags.jpg) |
-| ![Secrets](.github/images/secrets.jpg) | |
+| ![Gathering album](.github/images/album.jpg) | ![Bag sorting](.github/images/bags.jpg) |
+| ![Secrets](.github/images/secrets.jpg) | ![Auction house](.github/images/auction.jpg) |
+
+My game runs in French, so item, quest and place names show in French. On an English client they are in English.
 
 ## What's inside
 
@@ -94,6 +96,8 @@ GPL-3.0, code and drawings alike: reuse them if you like, keep the credits and t
 # Pixel-Hub Forever en français
 
 Un seul hub à la place d'une pile d'addons, pour World of Warcraft: Forever (client 1.60.1). Hôtel des ventes, prochains objets, trajets à pied, pêche, courrier, jets de butin et d'autres, en français et en anglais. En jeu, tape `/ph`.
+
+Les images plus haut montrent l'addon en anglais ; sur un client français, tout est en français.
 
 ## Ce qu'il y a dedans
 

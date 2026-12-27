@@ -31,6 +31,16 @@ My game runs in French, so item, quest and place names show in French. On an Eng
 - **Group**: loot roll history and an end-of-dungeon podium
 - **Comfort**: info bar, minimap button drawer, windows you can move, mail, spell ranks, graphics presets, error log
 
+## New in 0.36.2 (beta)
+
+Illustrations drawn from the addon's code with sample data, not screenshots.
+
+| | |
+|---|---|
+| ![Leatherworking window with a skill-up percentage on each recipe](.github/images/new-skill-up-chances.jpg) | ![Gear to craft page with upgrades, reagent costs and gains](.github/images/new-gear-to-craft.jpg) |
+| ![Gold per hour page with loot, total earned and best zones](.github/images/new-gold-per-hour.jpg) | ![Silk Cloth prices by time of day, and a tooltip with a price from the guild](.github/images/new-best-hours-guild-prices.jpg) |
+| ![Two item tooltips, one gaining a set bonus and one losing it](.github/images/new-equip-effects-set-bonuses.jpg) |  |
+
 ## Install
 
 **The easy way:** get it from [CurseForge](https://www.curseforge.com/wow/addons/pixel-hub-forever). With the CurseForge app, installing takes one click and updates follow.
@@ -117,6 +127,16 @@ Les images plus haut montrent l'addon en anglais ; sur un client français, tout
 - **Nouveau dans la 0.36.2 (bêta)** : chances de progresser dans la fenêtre des métiers du jeu, équipement à te fabriquer, or par heure, meilleures heures de vente, prix partagés avec ta guilde (éteint par défaut), effets « Équipé : » et bonus d'ensemble comptés dans chaque comparaison
 - **Groupe** : historique des jets de butin et podium de fin de donjon
 - **Confort** : barre d'infos, tiroir pour les boutons de la minicarte, fenêtres déplaçables, courrier, rangs de sorts, réglages graphiques, journal d'erreurs
+
+## Nouveautés de la 0.36.2 (bêta)
+
+Illustrations faites à partir du code de l'addon avec des données d'exemple, pas des captures d'écran.
+
+| | |
+|---|---|
+| ![Fenêtre du travail du cuir avec un pourcentage sur chaque recette](.github/images/new-skill-up-chances-fr.jpg) | ![Page Équipement à fabriquer avec les améliorations, leur coût et leur gain](.github/images/new-gear-to-craft-fr.jpg) |
+| ![Page Par heure avec le butin, l'or gagné et les meilleures zones](.github/images/new-gold-per-hour-fr.jpg) | ![Prix de l'étoffe de soie selon l'heure, et infobulle avec un prix venu de la guilde](.github/images/new-best-hours-guild-prices-fr.jpg) |
+| ![Deux infobulles d'objets, l'une gagne un bonus d'ensemble, l'autre en perd un](.github/images/new-equip-effects-set-bonuses-fr.jpg) |  |
 
 ## Installation
 

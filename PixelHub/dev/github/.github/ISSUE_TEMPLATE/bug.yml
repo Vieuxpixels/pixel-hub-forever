@@ -1,29 +1,29 @@
 name: Bug report / Signaler un bug
-description: Something is wrong with Pixel-Hub Forever (English or French)
+description: Something is wrong with Pixel-Hub Forever. Quelque chose ne marche pas (en français ou en anglais).
 labels: [bug]
 body:
   - type: textarea
     id: what
     attributes:
       label: What happened? / Que s'est-il passé ?
-      description: What you were doing, and what you expected instead.
+      description: What you were doing, and what you expected instead. / Ce que tu faisais, et ce que tu attendais.
     validations:
       required: true
   - type: textarea
     id: error
     attributes:
       label: Error text / Texte de l'erreur
-      description: In game, open /ph errors, click the line and copy it.
+      description: In game, open /ph errors, click the line and copy it. / En jeu, ouvre /ph erreurs, clique sur la ligne et copie-la.
       render: text
   - type: input
     id: version
     attributes:
-      label: Pixel-Hub version (bottom left of the hub)
-      placeholder: 0.35.0
+      label: Pixel-Hub version, bottom left of the hub / Version, en bas à gauche du hub
+      placeholder: 0.36.1
     validations:
       required: true
   - type: input
     id: who
     attributes:
-      label: Faction, class, level, game language
+      label: Faction, class, level, game language / Faction, classe, niveau, langue du jeu
       placeholder: Alliance, mage, 14, English

@@ -328,7 +328,9 @@ end
 function ns.Emblem(parent, size)
 	local t = parent:CreateTexture(nil, "ARTWORK")
 	t:SetSize(size, size)
-	t:SetAtlas(ns.Alliance() and "UI-HUD-UnitFrame-Player-PVP-AllianceIcon" or "UI-HUD-UnitFrame-Player-PVP-HordeIcon")
+	-- Le grand emblème du jeu (256 pixels), sans ses marges : l'icône JcJ était agrandie, donc floue. Le filtre évite les bords en escalier.
+	t:SetTexture(ns.Alliance() and "Interface\\Timer\\Alliance-Logo" or "Interface\\Timer\\Horde-Logo", "CLAMP", "CLAMP", "TRILINEAR")
+	t:SetTexCoord(0.115, 0.885, 0.115, 0.885)
 	return t
 end
 

@@ -1,3 +1,7 @@
+## 0.36.1
+
+- The faction emblem in the hub and the windows was blurry, it is sharp now
+
 ## 0.36.0
 
 - New module, Bag sorting: every item gets an answer (keep, sell to a merchant, sell at the auction house, throw away) and the reason, in the tooltip and in a window. It looks at your quests, professions, gear and auction prices. Selling takes one click at a merchant, 12 items at a time so you can buy everything back. Nothing is ever destroyed for you, and when it isn't sure it says so

@@ -3,7 +3,7 @@ local ADDON, ns = ...
 local L = ns.L
 
 ns.modules, ns.byKey = {}, {}
-ns.version = "0.36.0"
+ns.version = "0.36.1"
 ns.author = "Vieuxpixels"
 ns.home = "https://github.com/Vieuxpixels/pixel-hub-forever"
 ns.born, ns.updated = "2026-12-22", "2026-12-26" -- première version, et date de celle-ci (page À propos) : à changer à chaque version

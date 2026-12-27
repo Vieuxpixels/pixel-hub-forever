@@ -2,9 +2,9 @@
 
 ![Pixel-Hub Forever](.github/images/banner.jpg)
 
-**[How to install](#install)** · **[Chat commands](#chat-commands)**
+**English**: [What's inside](#whats-inside) · [Install](#install) · [Chat commands](#chat-commands) · [Report a bug](#something-is-broken)
 
-**[Comment installer](#installation-français)** · **[Commandes du chat](#commandes-du-chat-français)**
+**[Lire en français](#pixel-hub-forever-en-français)** : [Ce qu'il y a dedans](#ce-quil-y-a-dedans) · [Installation](#installation) · [Commandes du chat](#commandes-du-chat) · [Signaler un bug](#quelque-chose-ne-marche-pas)
 
 One hub instead of a pile of addons, for World of Warcraft: Forever (client 1.60.1). Auction house, gear upgrades, walking routes, fishing, mail, loot rolls and more, in English and French. Type `/ph` in game.
 
@@ -14,6 +14,17 @@ One hub instead of a pile of addons, for World of Warcraft: Forever (client 1.60
 | ![My next items](.github/images/items.jpg) | ![Dungeon podium](.github/images/podium.jpg) |
 | ![Gathering album, in French](.github/images/album.jpg) | ![Bag sorting, in French](.github/images/bags.jpg) |
 | ![Secrets](.github/images/secrets.jpg) | |
+
+## What's inside
+
+27 modules, each with its own switch. Turn off the ones you don't want, the rest keeps working. Colors follow your faction.
+
+- **Quests and map**: walking routes with beads on the map and the minimap, medallions on the enemies your quests need, library books, hidden quest chains
+- **Gathering**: beacons over herbs, veins and chests, spots on the map, a 76-slot album, fishing with one key
+- **Gear**: is this item better than mine, and where to find the next upgrade (quest, vendor, dungeon or auction)
+- **Gold**: auction house with price history, bag sorting, the cheapest way to level a profession
+- **Group**: loot roll history and an end-of-dungeon podium
+- **Comfort**: info bar, minimap button drawer, windows you can move, mail, spell ranks, graphics presets, error log
 
 ## Install
 
@@ -59,7 +70,43 @@ Type these in the chat. The French names work in an English client, and the othe
 | `/ph reset` | Put every window back in its place, then type `/reload` |
 | `/ph about` | Version, licence and credits |
 
-## Installation (français)
+## Something is broken
+
+Open an [issue](../../issues/new/choose), in English or French. The Error log module in the hub lets you copy the error text, which helps a lot.
+
+## What's in here
+
+| Folder | What it does |
+| --- | --- |
+| `PixelHub` | The addon itself, one file per module in `Modules` |
+| `PixelHub_Gear`, `PixelHub_Resources`, `PixelHub_Uses` | Where items and materials come from, and what they are for, loaded when needed |
+| `PixelHub_Terrain`, `_0`, `_1` | The walking engine and its map data, one folder per continent |
+| `!PixelHub_Errors` | Catches addon errors for the Error log |
+
+Comments in the code are in French. To test and build the zip: `pip install lupa`, then `bash PixelHub/dev/build.sh`.
+
+## Licence and credits
+
+GPL-3.0, code and drawings alike: reuse them if you like, keep the credits and the same licence. If you publish a modified version, please give it its own name and logo. Pixel-Hub relies on work shared by other people, listed in the `CREDITS.txt` file of each folder. Unofficial fan project, not affiliated with Blizzard Entertainment.
+
+---
+
+# Pixel-Hub Forever en français
+
+Un seul hub à la place d'une pile d'addons, pour World of Warcraft: Forever (client 1.60.1). Hôtel des ventes, prochains objets, trajets à pied, pêche, courrier, jets de butin et d'autres, en français et en anglais. En jeu, tape `/ph`.
+
+## Ce qu'il y a dedans
+
+27 modules, chacun avec son interrupteur. Coupe ceux dont tu ne veux pas, les autres continuent de marcher. Les couleurs suivent ta faction.
+
+- **Quêtes et carte** : trajets à pied avec des billes sur la carte et la minicarte, médaillons sur les ennemis utiles à tes quêtes, livres de bibliothèque, suites de quêtes cachées
+- **Récolte** : balises au-dessus des plantes, des filons et des coffres, emplacements sur la carte, album de 76 cases, pêche avec une seule touche
+- **Équipement** : cet objet est-il mieux que le mien, et où trouver la prochaine amélioration (quête, marchand, donjon ou enchères)
+- **Or** : hôtel des ventes avec l'historique des prix, tri des sacs, chemin le moins cher pour monter un métier
+- **Groupe** : historique des jets de butin et podium de fin de donjon
+- **Confort** : barre d'infos, tiroir pour les boutons de la minicarte, fenêtres déplaçables, courrier, rangs de sorts, réglages graphiques, journal d'erreurs
+
+## Installation
 
 1. Ferme le jeu.
 2. Va sur la page [Releases](../../releases) et télécharge `PixelHub-X.zip`, sous « Assets ». Pas « Source code » : GitHub l'ajoute tout seul, et le jeu ne le charge pas tel quel.
@@ -76,7 +123,7 @@ Tu veux aussi l'interface assortie ? [Pixel-UI Forever](https://github.com/Vieux
 
 CurseForge sera le plus simple une fois la page validée là-bas. Ce n'est pas encore le cas.
 
-## Commandes du chat (français)
+## Commandes du chat
 
 À taper dans le chat. Les noms anglais marchent aussi avec le jeu en français, et inversement.
 
@@ -103,21 +150,21 @@ CurseForge sera le plus simple une fois la page validée là-bas. Ce n'est pas e
 | `/ph reset` | Remettre toutes les fenêtres à leur place, puis tape `/reload` |
 | `/ph apropos` | Version, licence et remerciements |
 
-## Something is broken
+## Quelque chose ne marche pas
 
-Open an [issue](../../issues/new/choose), in English or French. The Error log module in the hub lets you copy the error text, which helps a lot.
+Ouvre un [signalement](../../issues/new/choose), en français ou en anglais. Le module Journal d'erreurs du hub permet de copier le texte de l'erreur, ça aide beaucoup.
 
-## What's in here
+## Ce que contient le dépôt
 
-| Folder | What it does |
+| Dossier | À quoi il sert |
 | --- | --- |
-| `PixelHub` | The addon itself, one file per module in `Modules` |
-| `PixelHub_Gear`, `PixelHub_Resources`, `PixelHub_Uses` | Where items and materials come from, and what they are for, loaded when needed |
-| `PixelHub_Terrain`, `_0`, `_1` | The walking engine and its map data, one folder per continent |
-| `!PixelHub_Errors` | Catches addon errors for the Error log |
+| `PixelHub` | L'addon lui-même, un fichier par module dans `Modules` |
+| `PixelHub_Gear`, `PixelHub_Resources`, `PixelHub_Uses` | D'où viennent les objets et les ressources, et à quoi ils servent, chargés au besoin |
+| `PixelHub_Terrain`, `_0`, `_1` | Le moteur de marche et ses cartes, un dossier par continent |
+| `!PixelHub_Errors` | Relève les erreurs des addons pour le Journal d'erreurs |
 
-Comments in the code are in French. To test and build the zip: `pip install lupa`, then `bash PixelHub/dev/build.sh`.
+Les commentaires du code sont en français. Pour tester et fabriquer le zip : `pip install lupa`, puis `bash PixelHub/dev/build.sh`.
 
-## Licence and credits
+## Licence et remerciements
 
-GPL-3.0, code and drawings alike: reuse them if you like, keep the credits and the same licence. If you publish a modified version, please give it its own name and logo. Pixel-Hub relies on work shared by other people, listed in the `CREDITS.txt` file of each folder. Unofficial fan project, not affiliated with Blizzard Entertainment.
+GPL-3.0, code et dessins : réutilise-les si tu veux, en gardant les remerciements et la même licence. Si tu publies une version modifiée, donne-lui son propre nom et son propre logo. Pixel-Hub s'appuie sur le travail partagé par d'autres personnes, citées dans le fichier `CREDITS.txt` de chaque dossier. Projet de fan, non officiel, sans lien avec Blizzard Entertainment.

@@ -27,11 +27,11 @@ My game runs in French, so item, quest and place names show in French. On an Eng
 - **Gathering**: beacons over herbs, veins and chests, spots on the map, a 76-slot album, fishing with one key
 - **Gear**: is this item better than mine, and where to find the next upgrade (quest, vendor, dungeon or auction)
 - **Gold**: auction house with price history, bag sorting, the cheapest way to level a profession
-- **New in 0.36.2 (beta)**: skill-up chances in the game's profession window, gear you can craft for yourself, gold per hour, best hours to sell, prices shared with your guild (off by default), and "Equip:" effects and set bonuses counted in every comparison
+- **New in 0.36.2**: skill-up chances in the game's profession window, gear you can craft for yourself, gold per hour, best hours to sell, prices shared with your guild (off by default), and "Equip:" effects and set bonuses counted in every comparison
 - **Group**: loot roll history and an end-of-dungeon podium
 - **Comfort**: info bar, minimap button drawer, windows you can move, mail, spell ranks, graphics presets, error log
 
-## New in 0.36.2 (beta)
+## New in 0.36.2
 
 Illustrations drawn from the addon's code with sample data, not screenshots.
 
@@ -124,11 +124,11 @@ Les images plus haut montrent l'addon en anglais ; sur un client français, tout
 - **Récolte** : balises au-dessus des plantes, des filons et des coffres, emplacements sur la carte, album de 76 cases, pêche avec une seule touche
 - **Équipement** : cet objet est-il mieux que le mien, et où trouver la prochaine amélioration (quête, marchand, donjon ou enchères)
 - **Or** : hôtel des ventes avec l'historique des prix, tri des sacs, chemin le moins cher pour monter un métier
-- **Nouveau dans la 0.36.2 (bêta)** : chances de progresser dans la fenêtre des métiers du jeu, équipement à te fabriquer, or par heure, meilleures heures de vente, prix partagés avec ta guilde (éteint par défaut), effets « Équipé : » et bonus d'ensemble comptés dans chaque comparaison
+- **Nouveau dans la 0.36.2** : chances de progresser dans la fenêtre des métiers du jeu, équipement à te fabriquer, or par heure, meilleures heures de vente, prix partagés avec ta guilde (éteint par défaut), effets « Équipé : » et bonus d'ensemble comptés dans chaque comparaison
 - **Groupe** : historique des jets de butin et podium de fin de donjon
 - **Confort** : barre d'infos, tiroir pour les boutons de la minicarte, fenêtres déplaçables, courrier, rangs de sorts, réglages graphiques, journal d'erreurs
 
-## Nouveautés de la 0.36.2 (bêta)
+## Nouveautés de la 0.36.2
 
 Illustrations faites à partir du code de l'addon avec des données d'exemple, pas des captures d'écran.
 

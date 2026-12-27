@@ -21,7 +21,7 @@ Fixed:
 - Gear: about fifty items were getting a bonus they don't have, like "reduces the hit chance of Fear effects against you" counted as hit
 - Professions: your race's skill bonus now counts in recipe difficulty
 
-This is a beta: all of it passes my tests outside the game, but I haven't played with it yet. If a percentage or a comparison looks wrong, tell me the item or the recipe, your class and your level.
+I've tried the skill-up chances, gold per hour, the full scan and the weapon comparison in game. Set bonuses, guild prices and a filled gear-to-craft list have only passed my tests outside the game so far. If a percentage or a comparison looks wrong, tell me the item or the recipe, your class and your level.
 
 ## 0.36.1
 

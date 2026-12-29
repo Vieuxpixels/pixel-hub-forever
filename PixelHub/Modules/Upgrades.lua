@@ -511,7 +511,8 @@ local function Build()
 				b.gain:SetText(tops[b.slot] and Gain(tops[b.slot].r) or GREY .. "-|r")
 			end
 		end
-		offset = math.max(0, math.min(offset, #list - ROWS))
+		-- Pendant l'analyse la liste est vide : on garde la place.
+		offset = math.max(0, work and offset or math.min(offset, #list - ROWS))
 		for i, r in ipairs(window.rows) do
 			local e = list[offset + i]
 			r:SetShown(e ~= nil)

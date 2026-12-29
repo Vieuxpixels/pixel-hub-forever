@@ -1,3 +1,24 @@
+## 0.36.3
+
+A /reload is enough if you are updating from 0.36.2.
+
+Fixed:
+
+- Auction house: switching between the "Make gold" buttons while a purchase was waiting for confirmation caused an error on every click
+- Auction house: closing the window during a search left it stuck on "Searching..."
+- Auction house: your level and "usable" filters could be ignored after a search opened from "My next items"
+- Auction house: an extra click while a purchase was being sent could ask for it again
+- Auction house: closing a neutral auction house during a scan could mix its prices with your faction's
+- Auction house: the subtitle no longer runs over the faction emblem
+- My next items: the list no longer jumps back to the top when prices or your gear change
+
+Changed:
+
+- Auction house: a selling price you typed is no longer replaced when the listings refresh
+- Professions: "Gear to craft" now always opens on the profession you have open
+- The selected tab is easier to spot
+- About page: links to my other addons
+
 ## 0.36.2
 
 Close the game completely before updating: this version adds new files, a /reload is not enough.
@@ -21,7 +42,7 @@ Fixed:
 - Gear: about fifty items were getting a bonus they don't have, like "reduces the hit chance of Fear effects against you" counted as hit
 - Professions: your race's skill bonus now counts in recipe difficulty
 
-I've tried the skill-up chances, gold per hour, the full scan and the weapon comparison in game. Set bonuses, guild prices and a filled gear-to-craft list have only passed my tests outside the game so far. If a percentage or a comparison looks wrong, tell me the item or the recipe, your class and your level.
+This is a beta: all of it passes my tests outside the game, but I haven't played with it yet. If a percentage or a comparison looks wrong, tell me the item or the recipe, your class and your level.
 
 ## 0.36.1
 

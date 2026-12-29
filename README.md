@@ -31,6 +31,14 @@ My game runs in French, so item, quest and place names show in French. On an Eng
 - **Group**: loot roll history and an end-of-dungeon podium
 - **Comfort**: info bar, minimap button drawer, windows you can move, mail, spell ranks, graphics presets, error log
 
+## New in 0.36.3
+
+- **Auction house**: six fixes. An error when you switched tabs with a purchase waiting, a window stuck on "Searching...", filters ignored after "My next items", an extra click that could ask for a purchase again, prices from a neutral auction house mixed with your faction's, and a subtitle over the emblem
+- **Auction house**: a selling price you typed is no longer replaced when the listings refresh
+- **Professions**: "Gear to craft" opens on the profession you have open
+- **My next items**: the list no longer jumps back to the top
+- The selected tab is easier to spot, and the "About" page links to my other addons
+
 ## New in 0.36.2
 
 Illustrations drawn from the addon's code with sample data, not screenshots.
@@ -129,6 +137,14 @@ Les images plus haut montrent l'addon en anglais ; sur un client français, tout
 - **Nouveau dans la 0.36.2** : chances de progresser dans la fenêtre des métiers du jeu, équipement à te fabriquer, or par heure, meilleures heures de vente, prix partagés avec ta guilde (éteint par défaut), effets « Équipé : » et bonus d'ensemble comptés dans chaque comparaison
 - **Groupe** : historique des jets de butin et podium de fin de donjon
 - **Confort** : barre d'infos, tiroir pour les boutons de la minicarte, fenêtres déplaçables, courrier, rangs de sorts, réglages graphiques, journal d'erreurs
+
+## Nouveautés de la 0.36.3
+
+- **Hôtel des ventes** : six corrections. Une erreur en changeant d'onglet avec un achat en attente, une fenêtre bloquée sur « Recherche... », des filtres ignorés après « Mes prochains objets », un clic de trop qui pouvait redemander un achat, les prix d'un hôtel des ventes neutre mélangés à ceux de ta faction, et un sous-titre par-dessus l'emblème
+- **Hôtel des ventes** : le prix de vente que tu as tapé n'est plus remplacé quand les annonces se mettent à jour
+- **Métiers** : « Équipement à fabriquer » s'ouvre sur le métier affiché
+- **Mes prochains objets** : la liste ne remonte plus toute seule en haut
+- L'onglet choisi se voit mieux, et la page « À propos » donne les adresses de mes autres addons
 
 ## Nouveautés de la 0.36.2
 

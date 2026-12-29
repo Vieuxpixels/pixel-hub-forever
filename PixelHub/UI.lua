@@ -228,6 +228,7 @@ local function Fit(text, room)
 	local wide = text:GetStringWidth()
 	if room > 0 and wide > room then text:SetTextScale(math.max(0.72, room / wide)) end
 end
+ns.Fit = Fit
 
 function ns.PictureTab(parent, w, h, art, icon, label, onClick)
 	local tab = CreateFrame("Button", nil, parent)
@@ -274,7 +275,7 @@ function ns.PictureTab(parent, w, h, art, icon, label, onClick)
 		tab.name:SetTextColor(unpack(on and C.gold or C.text))
 		if banner.art then
 			banner.art:SetDesaturated(not on)
-			banner.art:SetAlpha(on and 1 or 0.55)
+			banner.art:SetAlpha(on and 0.7 or 0.55) -- plus clair, le texte de l'onglet allumé se lisait mal (capture du 27/12/2026)
 		end
 	end
 	tab:SetScript("OnEnter", function() hover:Show() end)
@@ -1261,31 +1262,76 @@ local function BuildAbout()
 	local half = (PAGE_WIDTH - 12) / 2
 	for i, e in ipairs(THANKS) do
 		local row = CreateFrame("Frame", nil, about)
-		row:SetSize(half, 52)
-		row:SetPoint("TOPLEFT", (i - 1) % 2 * (half + 12), -290 - math.floor((i - 1) / 2) * 60)
+		row:SetSize(half, 48)
+		row:SetPoint("TOPLEFT", (i - 1) % 2 * (half + 12), -288 - math.floor((i - 1) / 2) * 54)
 		Flat(row, "BACKGROUND", 0, { 0, 0, 0, 0.30 }):SetAllPoints()
 		ns.Icon(row, 36, e[3]):SetPoint("LEFT", 8, 0)
 		local name = ns.Text(row, 14)
-		name:SetPoint("TOPLEFT", 56, -9)
+		name:SetPoint("TOPLEFT", 56, -8)
 		name:SetText(e[1])
 		local what = ns.Text(row, 12, C.dim)
-		what:SetPoint("TOPLEFT", 56, -30)
+		what:SetPoint("TOPLEFT", 56, -28)
 		what:SetText(e[2])
 	end
 	local foot = ns.Text(about, 12, C.dim)
-	foot:SetPoint("TOPLEFT", 0, -540)
+	foot:SetPoint("TOPLEFT", 0, -510)
 	foot:SetWidth(PAGE_WIDTH)
 	foot:SetText(L["Sources et licences complètes : fichiers CREDITS.txt et LICENSE.txt dans les dossiers de l'addon. Projet de fan, sans lien avec Blizzard Entertainment."])
-	-- Un addon ne peut pas ouvrir de page web : l'adresse se copie.
+	-- Un addon ne peut pas ouvrir de page web : l'adresse se copie, et revient si on l'efface.
+	local function Address(parent, width, url)
+		local link = ns.Input(parent, width, "")
+		local function Keep() if link:GetText() ~= url then link:SetText(url) end end
+		link:HookScript("OnTextChanged", Keep)
+		link:HookScript("OnEditFocusGained", function(self) self:HighlightText() end)
+		Keep()
+		return link
+	end
+	local GIT, FORGE = "https://github.com/Vieuxpixels/", "https://www.curseforge.com/wow/addons/"
 	local label = ns.Text(about, 14)
-	label:SetPoint("TOPLEFT", 0, -578)
+	label:SetPoint("TOPLEFT", 0, -536)
 	label:SetText(L["Signaler un bug ou voir le code (clic, puis Ctrl+C) :"])
-	local link = ns.Input(about, 420, "")
-	link:SetPoint("TOPLEFT", 0, -602)
-	local function Keep() if link:GetText() ~= ns.home then link:SetText(ns.home) end end
-	link:HookScript("OnTextChanged", Keep)
-	link:HookScript("OnEditFocusGained", function(self) self:HighlightText() end)
-	Keep()
+	Address(about, 420, ns.home):SetPoint("TOPLEFT", 0, -556)
+	Address(about, 420, FORGE .. "pixel-hub-forever"):SetPoint("TOPLEFT", half + 12, -556)
+
+	-- Les autres addons de l'auteur : sur cette page et nulle part ailleurs (Blizzard interdit la publicité dans les addons).
+	-- Leurs deux adresses à copier. Installé : aussi son logo et un bouton qui l'ouvre ; absent : une icône du jeu.
+	local same = ns.Title(about, 18)
+	same:SetPoint("TOPLEFT", 0, -594)
+	same:SetText(L["Du même auteur"])
+	for i, e in ipairs({
+		{ "Pixel-UI Forever", L["L'interface assortie"], "PIXELUI", L["Ouvrir les réglages"], "pixel-ui-forever", "PixelUI\\img\\logo", "INV_Misc_Spyglass_02", "pixel-ui-forever" },
+		{ "Pixel-Cards Forever", L["425 cartes à collectionner"], "PIXELCARDS", L["Ouvrir l'album"], "pixel-cards-forever", "PixelCards\\img\\icone", "INV_Misc_Ticket_Tarot_Blessings", "pixel-cards" },
+	}) do
+		local row = CreateFrame("Frame", nil, about)
+		row:SetSize(half, 56)
+		row:SetPoint("TOPLEFT", (i - 1) * (half + 12), -620)
+		Flat(row, "BACKGROUND", 0, { 0, 0, 0, 0.30 }):SetAllPoints()
+		local icon = ns.Icon(row, 36, e[7])
+		icon:SetPoint("LEFT", 8, 0)
+		local name = ns.Text(row, 14)
+		name:SetPoint("TOPLEFT", 56, -8)
+		name:SetText(e[1])
+		if SlashCmdList[e[3]] then
+			icon.art:SetTexture("Interface\\AddOns\\" .. e[6])
+			icon.art:SetTexCoord(0, 1, 0, 1)
+			local open = ns.Button(row, e[4], 148, function()
+				hub:Hide()
+				SlashCmdList[e[3]]("")
+			end)
+			open:SetHeight(22)
+			open:SetPoint("TOPLEFT", 56, -28)
+		else
+			local what = ns.Text(row, 12, C.dim)
+			what:SetPoint("TOPLEFT", 56, -32)
+			what:SetText(e[2])
+		end
+		for k, url in ipairs({ GIT .. e[5], FORGE .. e[8] }) do
+			local link = Address(row, 350, url)
+			link:SetFont(STANDARD_TEXT_FONT, 11, "")
+			link:SetHeight(23)
+			link:SetPoint("TOPRIGHT", -8, -4 - (k - 1) * 25)
+		end
+	end
 end
 
 local function BuildTab(name, y)

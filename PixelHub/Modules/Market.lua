@@ -7,6 +7,7 @@ local M = { state = "idle", live = {} }
 ns.Market = M
 
 local KEEP = 21               -- jours d'historique
+local TOP = 2147483647         -- au-delà, un prix ne s'écrit plus en nombre entier
 local COOLDOWN = 15 * 60      -- le jeu accepte un scan complet tous les quarts d'heure
 local BUDGET = 8              -- millisecondes de calcul par image, pour ne pas faire ramer le jeu
 local GEAR = { [2] = true, [4] = true }
@@ -64,14 +65,14 @@ end
 -- guild : prix reçu d'un membre de la guilde, et non lu à l'hôtel des ventes.
 local function Record(id, low, ref, count, t, key, guild)
 	local items = Items(key)
-	low = math.floor(low + 0.5)
+	low = math.min(TOP, math.floor(low + 0.5))
 	if low <= 0 then return end
 	local r = items[id]
 	if not r then r = {}; items[id] = r end
 	if not r.t or t >= r.t then r.p, r.t, r.q, r.g = low, t, count, guild end
 	usual[id] = nil
 	if not ref then return end
-	ref = math.floor(ref + 0.5)
+	ref = math.min(TOP, math.floor(ref + 0.5))
 	local days, today = {}, Day(t)
 	for part in (r.h or ""):gmatch("[^;]+") do
 		local day, was, least = part:match("^(%d+):(%d+):(%d+)")
@@ -342,7 +343,7 @@ local function Status(state, part)
 end
 
 -- Bonnes affaires d'un objet : annonces sous le prix marchand, ou nettement sous le prix habituel.
-local function Deals(id, rows, into)
+local function Deals(id, rows, into, record, cut)
 	local sell = M.VendorSell(id)
 	local class = select(6, C_Item.GetItemInfoInstant(id))
 	local function Add(kind, limit, back)
@@ -358,14 +359,16 @@ local function Deals(id, rows, into)
 		end
 	end
 	if sell > 0 and Add("vendor", sell - 1, sell) then return end
-	local value, days = M.Usual(id)
+	local value, days = Median(record)
 	-- Une pièce d'équipement a des bonus variables : il faut plusieurs jours de recul pour s'y fier.
 	if value and (days >= 3 or not GEAR[class] and #rows >= 4) then
-		Add("flip", value * 0.7, value * (1 - M.Cut()))
+		Add("flip", value * 0.7, value * (1 - cut))
 	end
 end
 
-local function Finish(lots)
+-- from : l'hôtel des ventes du scan, retenu à la demande. La fenêtre a pu être fermée, ou une autre ouverte, pendant la lecture.
+local function Finish(lots, from)
+	local items, market = Items(from.key)
 	local ids, now, deals, found, ratios = {}, time(), {}, {}, {}
 	for id in pairs(lots) do table.insert(ids, id) end
 	local i = 0
@@ -376,14 +379,14 @@ local function Finish(lots)
 			local id = ids[i]
 			local low, ref, total = Summary(lots[id])
 			-- Comparé aux jours déjà connus, avant d'y ajouter celui-ci.
-			local value, days = M.Usual(id)
-			Record(id, low, ref, total, now)
+			local value, days = Median(items[id])
+			Record(id, low, ref, total, now, from.key)
 			if value and days >= 2 then
-				Mark(Items()[id], ref / value * 100, now)
+				Mark(items[id], ref / value * 100, now)
 				table.insert(ratios, ref / value * 100)
 			end
 			table.insert(found, { id, low, ref, total })
-			Deals(id, lots[id], deals)
+			Deals(id, lots[id], deals, items[id], from.cut)
 			if debugprofilestop() > stop then
 				Status("reading", 0.7 + 0.3 * i / #ids)
 				return C_Timer.After(0, Step)
@@ -391,7 +394,6 @@ local function Finish(lots)
 		end
 		table.sort(deals, function(a, b) return a.profit > b.profit end)
 		for n = #deals, 201, -1 do deals[n] = nil end
-		local _, market = Items()
 		market.deals, market.scan, market.count = deals, now, #ids
 		if #ratios >= 50 then Mark(market, (Middle(ratios)), now) end
 		M.Changed()
@@ -408,7 +410,7 @@ function M.Scan()
 	Status("waiting", 0)
 	M.Log(L["scan demandé"])
 	Store().lastFull = time()
-	M.scanned = M.neutral
+	M.scanned, M.source = M.neutral, { key = Key(), cut = M.Cut() }
 	AH.ReplicateItems()
 	C_Timer.After(30, function()
 		if M.state == "waiting" then
@@ -421,7 +423,7 @@ end
 ns.On("REPLICATE_ITEM_LIST_UPDATE", function()
 	if M.state ~= "waiting" then return end
 	local count, i, lots = AH.GetNumReplicateItems(), 0, {}
-	local db = Store()
+	local db, from = Store(), M.source
 	db.names, db.levels = db.names or {}, db.levels or {}
 	Status("reading", 0)
 	local function Step()
@@ -447,7 +449,7 @@ ns.On("REPLICATE_ITEM_LIST_UPDATE", function()
 			end
 		end
 		if not next(lots) then return Status("idle") end
-		Finish(lots)
+		Finish(lots, from)
 	end
 	Step()
 end)

@@ -23,6 +23,7 @@ local results, owned              -- réponses du jeu : recherche, ventes en cou
 local pick                        -- objet de la fiche : { id, key, name, loc, own }
 local lot                         -- annonce choisie (objets vendus à l'unité)
 local step, quote                 -- achat ou vente en attente de confirmation
+local typed = false               -- prix de vente choisi par le joueur : on n'y touche plus
 local native = false              -- le joueur a demandé la fenêtre du jeu
 local Refresh, Select, ShowSheet
 
@@ -45,7 +46,7 @@ end
 local function Say(text) if sheet then sheet.note:SetText(text or "") end end
 
 local function Reset()
-	if step == "wait" or step == "buy" and M.live[pick.id] and M.live[pick.id].commodity then AH.CancelCommoditiesPurchase() end
+	if step == "wait" or step == "buy" and pick and M.live[pick.id] and M.live[pick.id].commodity then AH.CancelCommoditiesPurchase() end
 	step, quote = nil, nil
 end
 
@@ -87,7 +88,7 @@ local HEADS = {
 
 local function Against(price, value)
 	if not value then return GREY .. "?|r", 0 end
-	local part = price / value * 100
+	local part = math.min(99999, price / value * 100)
 	return (part <= 80 and GREEN or part >= 130 and RED or "") .. (L["%d %%"]):format(part + 0.5) .. (part <= 80 and "|r" or part >= 130 and "|r" or ""), part
 end
 
@@ -291,7 +292,7 @@ local function BuyClick()
 			AH.StartCommoditiesPurchase(pick.id, found)
 			Say(L["Le jeu vérifie le prix..."])
 		end
-	else
+	elseif step ~= "sent" then
 		local row = lot and live.rows[lot]
 		if not row or row[4] then return Say(L["Choisis une annonce dans la liste."]) end
 		if row[1] > GetMoney() then return Say(RED .. L["Pas assez d'argent.|r"]) end
@@ -440,7 +441,7 @@ end)
 
 local function CancelClick()
 	local o = pick and pick.own
-	if not o or pick.sold or not AH.CanCancelAuction(o.auctionID) then return end
+	if not o or pick.sold or step == "leaving" or not AH.CanCancelAuction(o.auctionID) then return end
 	if step == "cancel" then
 		AH.CancelAuction(o.auctionID)
 		step = "leaving"
@@ -551,6 +552,12 @@ local function Browse()
 	Refresh()
 end
 
+-- Recherche lancée par le joueur : ses filtres comptent, même si une recherche ouverte pour un objet précis n'a rien donné.
+local function Look()
+	window.goto = nil
+	Browse()
+end
+
 local function Browsed()
 	if not M.open or not window or not results or asked == 0 then return end
 	local found = AH.GetBrowseResults()
@@ -641,7 +648,7 @@ end
 function Select(e)
 	if not e then return end
 	Reset()
-	pick, lot = e, nil
+	pick, lot, typed = e, nil, false
 	Say("")
 	sheet.count:SetText(tostring(e.count or (Wanted(e.id) or {}).need or 1))
 	if tab == "sell" then Type((Suggest())) end
@@ -903,7 +910,7 @@ M.OnListings = function(id)
 		if not live.commodity and not lot then
 			for i, r in ipairs(live.rows) do if not r[4] then lot = i; break end end
 		end
-		if pick.bag then
+		if pick.bag and not typed then
 			local price, why = Suggest()
 			Type(price)
 			Say(why)
@@ -1115,6 +1122,7 @@ local function BuildSheet()
 			if pick.bag then
 				-- Vente : s'aligner sur cette annonce.
 				Type(Round(r[1]))
+			typed = true
 			elseif live.commodity then
 				-- Achat : tout prendre jusqu'à cette ligne.
 				local n = 0
@@ -1150,6 +1158,9 @@ local function BuildSheet()
 	sheet.gold, t = Box(46, 14, -414, "po"); Sale(sheet.gold, t)
 	sheet.silver, t = Box(36, 88, -414, "pa"); Sale(sheet.silver, t)
 	sheet.copper, t = Box(36, 152, -414, "pc"); Sale(sheet.copper, t)
+	for _, box in ipairs({ sheet.gold, sheet.silver, sheet.copper }) do
+		box:HookScript("OnTextChanged", function(_, user) if user then typed = true end end)
+	end
 	t = ns.Text(body, 11, C.dim); t:SetPoint("TOPLEFT", 216, -421); t:SetText(L["l'unité"]); Sale(t)
 	sheet.durations = {}
 	for i, label in ipairs(DURATIONS) do
@@ -1340,7 +1351,7 @@ local function BuildMenu()
 		menu:Hide()
 		ns.Sound("IG_MAINMENU_OPTION_CHECKBOX_ON")
 		category = entry
-		Browse()
+		Look()
 	end
 
 	local columns = {}
@@ -1417,7 +1428,7 @@ local function BuildMenu()
 	menu.lines = columns
 	local usable = ns.Check(menu, L["Seulement ce que je peux utiliser"], function() return M.Store().usable or false end, function(on)
 		M.Store().usable = on or nil
-		if results or category then Browse() end
+		if results or category then Look() end
 	end)
 	usable:SetSize(360, 28)
 	usable:SetPoint("BOTTOMLEFT", 16, 14)
@@ -1437,7 +1448,7 @@ local function BuildMenu()
 			local n = tonumber(self:GetText())
 			M.Store()[key] = n and n > 0 and n or nil
 		end)
-		box:HookScript("OnEnterPressed", function() menu:Hide(); Browse() end)
+		box:HookScript("OnEnterPressed", function() menu:Hide(); Look() end)
 		return box
 	end
 	menu.low, menu.high = Bound("low", 136), Bound("high", 212)
@@ -1477,9 +1488,10 @@ local function Build()
 	local title = ns.Title(window, 26)
 	title:SetPoint("TOPLEFT", 76, -18)
 	title:SetText(L["Hôtel des ventes"])
-	ns.Emblem(window, 46):SetPoint("TOPLEFT", 400, -18)
+	ns.Emblem(window, 46):SetPoint("TOPLEFT", 506, -18)
 	window.sub = ns.Text(window, 12, C.dim)
 	window.sub:SetPoint("TOPLEFT", 76, -48)
+	window.sub:SetWordWrap(false)
 	ns.Button(window, "X", 28, function() window:Hide() end):SetPoint("TOPRIGHT", -16, -16)
 	window.toGame = ns.Button(window, L["Fenêtre du jeu"], 118, function()
 		native = true
@@ -1504,7 +1516,7 @@ local function Build()
 	end
 	window.gains = {}
 	for i, p in ipairs(GAINS) do
-		local b = ns.PictureTab(window, 104, 32, p[3], p[4], p[2], function() gain, offset, sorted, pick = p[1], 0, nil, nil; Refresh(); ShowSheet() end)
+		local b = ns.PictureTab(window, 104, 32, p[3], p[4], p[2], function() Reset(); gain, offset, sorted, pick = p[1], 0, nil, nil; Say(""); Refresh(); ShowSheet() end)
 		b:SetPoint("TOPLEFT", 20 + (i - 1) * 111, -156)
 		b.key = p[1]
 		window.gains[i] = b
@@ -1512,9 +1524,9 @@ local function Build()
 	BuildMenu()
 	window.search = ns.Input(window, 186, L["Chercher un objet..."])
 	window.search:SetPoint("TOPLEFT", 198, -159)
-	window.search:HookScript("OnEnterPressed", Browse)
+	window.search:HookScript("OnEnterPressed", Look)
 	window.search:HookScript("OnEscapePressed", function() results, category = nil, nil; Refresh() end)
-	window.go = ns.Button(window, L["Chercher"], 84, Browse)
+	window.go = ns.Button(window, L["Chercher"], 84, Look)
 	window.go:SetPoint("TOPLEFT", 392, -158)
 	window.back = ns.Button(window, L["Ma liste"], 84, function() results, category = nil, nil; window.wait = false; window.search:SetText(""); Refresh() end)
 	window.back:SetPoint("TOPLEFT", 484, -158)
@@ -1536,6 +1548,7 @@ local function Build()
 		end
 		window.sub:SetText((L["%s   -   %d prix connus%s"]):format(M.neutral and L["Hôtel neutre (commission 15 %)"] or ns.Alliance() and "Alliance" or "Horde",
 			window.known or 0, (market.scan and L["   -   scan "] .. M.Ago(market.scan) or "") .. (market.guild and L["   -   guilde "] .. M.Ago(market.guild) or "")))
+		ns.Fit(window.sub, 420) -- l'emblème commence là
 		window.scan:SetShown(M.open or false)
 		window.toGame:SetShown(M.open or false)
 		local wait = M.Wait()
@@ -1590,6 +1603,8 @@ end)
 
 ns.On("AUCTION_HOUSE_CLOSED", function()
 	step, quote = nil, nil
+	-- Une recherche coupée par la fermeture n'aura plus de réponse.
+	if window then window.wait, window.goto = false, nil end
 	Tuck(false)
 	if window and window:IsShown() then window:Hide() end
 end)
@@ -1611,7 +1626,7 @@ function ns.AuctionCommand(words)
 	elseif words ~= "" then
 		Turn("buy")
 		window.search:SetText(words)
-		Browse()
+		Look()
 	end
 end
 

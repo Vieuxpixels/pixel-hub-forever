@@ -955,8 +955,14 @@ ns.On("TRADE_SKILL_SHOW", function()
 			local id = info and LineOf(info.professionID, info.professionName)
 			if id then line, offset, goal = id, 0, nil end
 			view, offset = which, 0
+			local first = not window
 			if window then window.only = which == "wear" and id or nil end
 			if window and window:IsShown() then window.View(which) else ns.CraftsCommand() end
+			-- La fenêtre vient d'être construite : elle ne savait pas encore quel métier montrer.
+			if first and window and which == "wear" then
+				window.only = id
+				window.View(which)
+			end
 		end
 		button = ns.Button(ProfessionsFrame, L["Monter ce métier au moins cher"], 230, function() Open("route") end)
 		button:SetPoint("BOTTOMRIGHT", ProfessionsFrame, "TOPRIGHT", 0, 3)

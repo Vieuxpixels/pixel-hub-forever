@@ -31,6 +31,11 @@ My game runs in French, so item, quest and place names show in French. On an Eng
 - **Group**: loot roll history and an end-of-dungeon podium
 - **Comfort**: info bar, minimap button drawer, windows you can move, mail, spell ranks, graphics presets, error log
 
+## New in 0.36.4
+
+- **Gear**: when a better item is equipped, a short announcement at the top left of the screen shows which one, what it replaces, the gain in percent and the stats that change. You can move it in Edit Mode, preview it or turn it off on the Gear page
+- **Level up**: if the game doesn't show your 3D character right away, it is asked for again
+
 ## New in 0.36.3
 
 - **Auction house**: six fixes. An error when you switched tabs with a purchase waiting, a window stuck on "Searching...", filters ignored after "My next items", an extra click that could ask for a purchase again, prices from a neutral auction house mixed with your faction's, and a subtitle over the emblem
@@ -137,6 +142,11 @@ Les images plus haut montrent l'addon en anglais ; sur un client français, tout
 - **Nouveau dans la 0.36.2** : chances de progresser dans la fenêtre des métiers du jeu, équipement à te fabriquer, or par heure, meilleures heures de vente, prix partagés avec ta guilde (éteint par défaut), effets « Équipé : » et bonus d'ensemble comptés dans chaque comparaison
 - **Groupe** : historique des jets de butin et podium de fin de donjon
 - **Confort** : barre d'infos, tiroir pour les boutons de la minicarte, fenêtres déplaçables, courrier, rangs de sorts, réglages graphiques, journal d'erreurs
+
+## Nouveautés de la 0.36.4
+
+- **Équipement** : quand un meilleur objet est équipé, une courte annonce en haut à gauche de l'écran montre lequel, ce qu'il remplace, le gain en % et les statistiques qui changent. Tu peux la déplacer en mode Édition, la tester ou la couper dans la page Équipement
+- **Passage de niveau** : si le jeu n'affiche pas tout de suite ton personnage 3D, il est redemandé
 
 ## Nouveautés de la 0.36.3
 

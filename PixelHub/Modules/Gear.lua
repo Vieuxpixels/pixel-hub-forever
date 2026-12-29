@@ -541,25 +541,247 @@ local function Consider(asked_)
 	if asked_ then ns.Print(L["rien de mieux dans tes sacs que ce que tu portes."]) end
 end
 
----------------------------------------------------------------- son
+---------------------------------------------------------------- annonce à l'écran
+-- Ce qui vient d'être mis et ce que ça rapporte. Une ligne par objet, trois au plus à la fois, les autres attendent leur tour.
+local TOAST_W, TOAST_H, TOAST_GAP, HOLD, FADE = 400, 68, 6, 6, 0.6
+local stack               -- { rows, waiting, host }
+local Settle
+
+-- « +4 Agilité   -2 Endurance » : les trois changements qui comptent le plus pour ta spécialisation. olds : un ou deux objets remplacés.
+local function Changes(link, olds, who)
+	local weights, list = Weights(who), {}
+	local new = C_Item.GetItemStats(link)
+	if type(new) ~= "table" then return "" end
+	for name, stat in pairs(STATS) do
+		local delta, weight = ns.Readable(new[name]) or 0, 0
+		for _, old in ipairs(olds) do
+			local given = C_Item.GetItemStats(old)
+			if type(given) ~= "table" then return "" end
+			delta = delta - (ns.Readable(given[name]) or 0)
+		end
+		for _, use in pairs({ Useful(stat, who) }) do weight = weight + (weights[SCHOOLS[use] and "sd" or use] or 0) end
+		if math.abs(delta) >= 0.05 and weight > 0 and _G[name] then
+			table.insert(list, { text = _G[name], delta = delta, force = math.abs(delta) * weight })
+		end
+	end
+	table.sort(list, function(a, b) if a.force ~= b.force then return a.force > b.force end return a.text < b.text end)
+	local parts = {}
+	for i = 1, math.min(3, #list) do
+		local n = list[i].delta
+		local shown = ("%+.1f"):format(n):gsub("%.0$", "")
+		parts[i] = (n > 0 and "|cff5ad973" or "|cffff6a50") .. shown .. "|r " .. list[i].text
+	end
+	return table.concat(parts, "   ")
+end
+
+local function BuildRow()
+	local row = CreateFrame("Frame", nil, stack.host)
+	row:Hide()
+	row:SetSize(TOAST_W, TOAST_H)
+	ns.Skin(row, false, 0.94)
+	row.bar = row:CreateTexture(nil, "ARTWORK")
+	row.bar:SetSize(3, TOAST_H - 4)
+	row.bar:SetPoint("LEFT", 2, 0)
+	row.icon = ns.Icon(row, 46, "INV_Misc_QuestionMark")
+	row.icon:SetPoint("LEFT", 13, 0)
+	row.title = ns.Text(row, 12, C.dim)
+	row.title:SetPoint("TOPLEFT", 70, -9)
+	row.name = ns.Text(row, 15)
+	row.name:SetPoint("TOPLEFT", 70, -25)
+	row.stats = ns.Text(row, 12)
+	row.stats:SetPoint("TOPLEFT", 70, -46)
+	for _, text in ipairs({ row.title, row.name, row.stats }) do text:SetWordWrap(false) end
+	row.gain = ns.Text(row, 22, nil, "RIGHT")
+	row.gain:SetPoint("RIGHT", -12, 0)
+	row.flash = row:CreateTexture(nil, "OVERLAY")
+	row.flash:SetAllPoints()
+	row.flash:SetColorTexture(1, 0.95, 0.8, 1)
+	row.flash:SetBlendMode("ADD")
+	return row
+end
+
+local function BuildStack()
+	stack = CreateFrame("Frame", nil, UIParent)
+	stack:Hide()
+	stack:SetSize(TOAST_W, TOAST_H)
+	stack:SetFrameStrata("HIGH")
+	ns.Movable(stack, "gearToast", "TOPLEFT", 20, -20, L["Équipement : annonce"]) -- loin du personnage
+	stack:EnableMouse(false) -- les clics passent au travers
+	stack.host = CreateFrame("Frame", nil, stack)
+	stack.host:SetSize(TOAST_W, TOAST_H)
+	stack.rows, stack.waiting = {}, {}
+	for i = 1, 3 do stack.rows[i] = BuildRow() end
+	stack:SetScript("OnUpdate", function(_, elapsed) Settle(elapsed) end)
+end
+
+-- Avec l'interface d'origine, le portrait du joueur peut être dans ce coin : l'annonce se met dessous. Une place choisie à la main ne bouge pas.
+local function Corner()
+	if ns.db.positions.gearToast then return end
+	local y, f = -20, PlayerFrame
+	if f and f:IsVisible() then
+		local k = f:GetEffectiveScale() / UIParent:GetEffectiveScale()
+		local left, bottom, high = (f:GetLeft() or 9999) * k, (f:GetBottom() or 0) * k, UIParent:GetHeight()
+		if left < 20 + TOAST_W and bottom > high / 2 then y = math.min(y, bottom - high - 8) end
+	end
+	stack:ClearAllPoints()
+	stack:SetPoint("TOPLEFT", UIParent, "TOPLEFT", 20, y)
+end
+
+-- La pile part vers le bas, ou vers le haut si elle est dans la moitié basse. Les lignes entrent par le bord le plus proche.
+local function Anchor()
+	stack.host:ClearAllPoints()
+	stack.host:SetPoint("CENTER", stack)
+	local up = (stack:GetBottom() or 999) + TOAST_H / 2 < UIParent:GetHeight() / 2
+	local right = (stack:GetLeft() or 0) + TOAST_W / 2 > UIParent:GetWidth() / 2
+	return up, right and 40 or -40
+end
+
+local function Fill(row, t)
+	local name, _, quality = C_Item.GetItemInfo(t.link)
+	local color = ITEM_QUALITY_COLORS[quality or 1] or ITEM_QUALITY_COLORS[1]
+	local r, room = t.r, TOAST_W - 82
+	row.gain:SetText("")
+	if r.percent and not r.empty then
+		row.gain:SetText(r.percent < 1 and ("|cff5ad973+%.1f %%|r"):format(math.max(0.1, r.percent)) or Label(r))
+		room = room - (row.gain:GetStringWidth() or 0) - 12
+	end
+	for _, text in ipairs({ row.title, row.name, row.stats }) do text:SetWidth(room) end
+	row.title:SetText(t.title)
+	row.name:SetText((color and color.hex or "|cffffffff") .. (name or L["Objet"]) .. "|r")
+	row.stats:SetText(t.stats)
+	-- Un nom long rétrécit un peu avant d'être coupé. Mesuré sans largeur imposée : le jeu donnerait sinon celle du texte coupé.
+	row.name:SetWidth(0)
+	ns.Fit(row.name, room)
+	row.name:SetWidth(room)
+	row.icon.art:SetTexture(C_Item.GetItemIconByID(t.link))
+	row.bar:SetColorTexture(color and color.r or 1, color and color.g or 1, color and color.b or 1, 1)
+	row.age, row.y, row.on = 0, nil, true
+end
+
+function Settle(elapsed)
+	local up, from = Anchor()
+	local live = 0
+	for _, row in ipairs(stack.rows) do if row.on then live = live + 1 end end
+	while live < #stack.rows and stack.waiting[1] do
+		-- Une ligne libre passe à la fin : les plus anciennes restent en tête.
+		for i, row in ipairs(stack.rows) do
+			if not row.on then
+				table.insert(stack.rows, table.remove(stack.rows, i))
+				Fill(row, table.remove(stack.waiting, 1))
+				live = live + 1
+				break
+			end
+		end
+	end
+	local place = 0
+	for _, row in ipairs(stack.rows) do
+		if row.on then
+			row.age = row.age + elapsed
+			if row.age >= HOLD + FADE then row.on = false end
+		end
+		row:SetShown(row.on or false)
+		if row.on then
+			local t = row.age
+			local enter = 1 - math.min(1, t / 0.3)
+			local goal = place * (TOAST_H + TOAST_GAP)
+			row.y = row.y and row.y + (goal - row.y) * math.min(1, elapsed * 12) or goal
+			row:ClearAllPoints()
+			row:SetPoint("CENTER", stack.host, "CENTER", from * enter * enter, up and row.y or -row.y)
+			row:SetAlpha(math.min(1, t / 0.2, math.max(0, (HOLD + FADE - t) / FADE)))
+			row.flash:SetAlpha(0.45 * math.max(0, 1 - t / 0.5))
+			place = place + 1
+		end
+	end
+	if place == 0 and not stack.waiting[1] and not ns.editing then stack:Hide() end
+end
+
+local function Announce(t)
+	if not stack then BuildStack() end
+	table.insert(stack.waiting, t)
+	if not stack:IsShown() then Corner() end
+	stack:Show()
+	Settle(0)
+end
+
+local function Silence()
+	if not stack then return end
+	wipe(stack.waiting)
+	for _, row in ipairs(stack.rows) do row.on = false; row:Hide() end
+	stack:Hide()
+end
+
+-- Mode Édition : la place de l'annonce se voit et se déplace, même quand rien n'est annoncé.
+EventRegistry:RegisterCallback("EditMode.Enter", function()
+	if not ns.Active(KEY) or not ns.Opt(KEY, "toast") then return end
+	if not stack then BuildStack() end
+	Corner()
+	stack:Show()
+end, KEY .. "Toast")
+EventRegistry:RegisterCallback("EditMode.Exit", function() Silence() end, KEY .. "Toast")
+
+local function Preview()
+	for _, slot in ipairs({ 16, 5, 7, 8, 18 }) do
+		local link = ns.Readable(GetInventoryItemLink("player", slot))
+		if link then return Announce({ link = link, r = { percent = 12 }, title = L["Aperçu : gain fictif"], stats = Changes(link, {}, me) }) end
+	end
+	ns.Print(L["mets d'abord un objet : l'aperçu montre ce que tu portes."])
+end
+
+---------------------------------------------------------------- objet mis : son et annonce
 -- Carte, clic dans le sac ou équipement automatique : tout passe par ici.
 local cheered = 0
+local taken = {}          -- objets que tu as retirés : les remettre (après une canne à pêche, par exemple) ne s'annonce pas
+local dropped             -- main gauche tout juste vidée par une arme à deux mains : { link, at }
+
+-- Ce que rapporte l'objet à l'emplacement où il a vraiment été mis (Judge prend le meilleur des deux pour une bague ou une arme).
+local function Measure(link, slot, who)
+	local r = Judge(link, who)
+	if not r or r.slot == slot then return r end
+	late = nil
+	local old = who.gear[slot]
+	local a, b = Score(link, who, slot == 17), Score(old, who, slot == 17)
+	if not a or not b then return end
+	local won, lost = Bonus(who, { [slot] = true }, link), Bonus(who, { [slot] = true }, old)
+	b = b + lost
+	r = { slot = slot, gain = a + won - b, old = b, empty = old == nil, late = late }
+	r.percent = b > 0 and r.gain / b * 100 or (r.gain > 0 and 100 or 0)
+	return r
+end
+
+-- Un effet « Équipé : » arrive parfois un peu après l'objet : on attend le bon chiffre avant de l'afficher.
+local function Tell(link, slot, who, try)
+	if not ns.Active(KEY) or not ns.Opt(KEY, "toast") then return end
+	local r = Measure(link, slot, who)
+	if r and r.late and try < 4 then return C_Timer.After(0.5, function() Tell(link, slot, who, try + 1) end) end
+	if not r or r.gain <= 0 then return end
+	local olds, names = {}, {}
+	table.insert(olds, who.gear[slot])
+	if slot == 16 and Place(link) == "INVTYPE_2HWEAPON" then table.insert(olds, who.gear[17]) end
+	for i, old in ipairs(olds) do names[i] = C_Item.GetItemInfo(old) or L["Objet"] end
+	Announce({ link = link, r = r, stats = Changes(link, olds, who),
+		title = #olds == 0 and L["Équipé, l'emplacement était vide"] or (L["Équipé à la place de %s"]):format(table.concat(names, " + ")) })
+end
+
 ns.On("PLAYER_EQUIPMENT_CHANGED", function(slot)
 	if not ns.Active(KEY) or not me.class or not slot or slot > 18 then return end
 	local old, new = me.gear[slot], ns.Readable(GetInventoryItemLink("player", slot))
 	if new == old then return end
-	local better = false
-	if new and slot >= 11 and slot <= 14 then -- bagues et bijoux : l'emplacement exact, pas le plus faible des deux
-		local a, b = Score(new, me), Score(old, me)
-		better = a ~= nil and b ~= nil and a + Bonus(me, { [slot] = true }, new) > b + Bonus(me, { [slot] = true }, old)
-	elseif new then
-		local r = Judge(new, me)
-		better = r ~= nil and r.gain > 0
-	end
+	-- L'équipement d'avant, main gauche comprise, quel que soit l'ordre dans lequel le jeu annonce les deux mains.
+	local who = setmetatable({ gear = {} }, { __index = me })
+	for i = 1, 18 do who.gear[i] = me.gear[i] end
+	if slot == 16 and dropped and GetTime() - dropped.at < 0.3 then who.gear[17] = who.gear[17] or dropped.link end
+	dropped = slot == 17 and old and not new and { link = old, at = GetTime() } or nil
+	local r = new and Measure(new, slot, who)
 	me.gear[slot] = new
-	if better and GetTime() - cheered > 1 then
+	if old then taken[old] = true end
+	if not r or r.gain <= 0 then return end
+	if GetTime() - cheered > 1 then
 		cheered = GetTime()
 		ns.Play("gear", (select(3, C_Item.GetItemInfo(new))))
+	end
+	if not taken[new] then
+		who.class, who.spec, who.level, who.dual = me.class, me.spec, me.level, me.dual
+		Tell(new, slot, who, 1)
 	end
 end)
 
@@ -615,6 +837,7 @@ ns.NewModule({
 	options = {
 		{ key = "tip", name = L["Comparaison dans les infobulles"], default = true },
 		{ key = "arrow", name = L["Flèche verte sur les objets meilleurs, dans les sacs"], default = true },
+		{ key = "toast", name = L["Annoncer à l'écran l'objet mis et son gain"], default = true },
 		{ key = "popup", name = L["Me proposer d'équiper un objet meilleur"], default = true },
 		{ key = "group", name = L["Évaluer aussi l'équipement du groupe pour les jets"], default = true },
 		{ key = "auto", name = L["Équiper tout seul, hors combat, sauf ce qui se lierait"], default = false },
@@ -627,6 +850,7 @@ ns.NewModule({
 	Disable = function()
 		ticker:Cancel()
 		ns.UpgradesHide()
+		Silence()
 		if card then card:Hide() end
 		MarkAll()
 	end,
@@ -655,6 +879,8 @@ ns.NewModule({
 		ns.Button(page, L["Vérifier mes sacs"], 150, ns.GearCommand):SetPoint("TOPLEFT", anchor, "BOTTOMLEFT", width - 150, -2)
 		local sound = ns.Button(page, L["Choisir le son"], 150, function() ns.ShowSounds("gear") end)
 		sound:SetPoint("TOPLEFT", anchor, "BOTTOMLEFT", 0, -74)
-		ns.Button(page, L["Mes prochains objets"], 190, function() ns.UpgradesCommand() end):SetPoint("LEFT", sound, "RIGHT", 10, 0)
+		local next_ = ns.Button(page, L["Mes prochains objets"], 190, function() ns.UpgradesCommand() end)
+		next_:SetPoint("LEFT", sound, "RIGHT", 10, 0)
+		ns.Button(page, L["Tester l'annonce"], 150, Preview):SetPoint("LEFT", next_, "RIGHT", 10, 0)
 	end,
 })

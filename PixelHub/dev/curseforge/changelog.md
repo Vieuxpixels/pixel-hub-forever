@@ -1,3 +1,15 @@
+## 0.36.4
+
+A /reload is enough if you are updating from 0.36.3.
+
+New:
+
+- Gear: when a better item is equipped, a short on-screen announcement now shows which one, what it replaces, the gain in percent and the stats that change. It can be moved in Edit Mode, previewed or turned off on the Gear page
+
+Fixed:
+
+- Level up: if the game does not show your 3D character right away, it is now asked for again
+
 ## 0.36.3
 
 A /reload is enough if you are updating from 0.36.2.

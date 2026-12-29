@@ -221,7 +221,9 @@ local function Build()
 	model:SetPoint("CENTER", card, "BOTTOMLEFT", 105, 162)
 	model:SetFrameLevel(card:GetFrameLevel() + 4)
 	model:SetScript("OnModelLoaded", function(self)
+		self.ready, self.file = true, self:GetModelFileID()
 		self:SetCamDistanceScale(ROOM)
+		self:SetFacing(0.25)
 		self:SetAnimation(CHEER)
 	end)
 	model:SetScript("OnAnimFinished", function(self)
@@ -298,6 +300,17 @@ local function Build()
 	card.flash:SetPoint("CENTER", card, "LEFT", 105, 20)
 end
 
+-- Le jeu peut ignorer la première demande, ou vider le modèle ensuite : on redemande, sans insister au-delà de 15 essais.
+local function AskModel(model, elapsed)
+	local lost = model.file and not model:GetModelFileID()
+	if model.tries >= 15 or (model.ready and not lost) then return end
+	model.wait = model.wait - elapsed
+	if model.wait > 0 then return end
+	model.wait, model.tries, model.ready, model.file = 0.5, model.tries + 1, false, nil
+	model:SetUnit("player")
+	model:SetFacing(0.25)
+end
+
 ---------------------------------------------------------------- animation
 local function Clamp(x) return math.max(0, math.min(1, x)) end
 local function EaseOut(x) x = 1 - Clamp(x); return 1 - x * x * x end
@@ -321,6 +334,7 @@ local function Animate(self, elapsed)
 	self.titleBox:SetScale(1 + 1.4 * (1 - EaseOut((t - 0.15) / 0.45)))
 	self.titleBox:SetAlpha(Clamp((t - 0.15) / 0.25))
 	self.model:SetAlpha(Clamp((t - 0.1) / 0.4))
+	AskModel(self.model, elapsed)
 
 	local pulse = 0.85 + 0.15 * math.sin(t * 2.4)
 	for i, r in ipairs(self.rays) do
@@ -417,8 +431,10 @@ local function Celebrate(level, gains, seconds, preview)
 	card:SetAlpha(0)
 	card:SetScript("OnUpdate", Animate)
 	card:Show()
-	card.model:SetUnit("player")
-	card.model:SetFacing(0.25)
+	local model = card.model
+	model:ClearModel()
+	model.ready, model.file, model.tries, model.wait = false, nil, 0, 0
+	AskModel(model, 0)
 end
 
 ---------------------------------------------------------------- déclenchement

@@ -15,7 +15,7 @@ function new(ty,name,parent) local f=setmetatable({ty=ty,name=name,parent=parent
 KNOWN={} function M:Cancel() end function M:RegisterEvent(e) self.ev=self.ev or {} self.ev[e]=true end M.RegisterUnitEvent=M.RegisterEvent function M:SetAttribute(k,v) self.at=self.at or {} self.at[k]=v end function M:SetTexCoord(l,r,t,b) assert(l>=0 and r<=1 and l<r and t<b and t>=0 and b<=1) end function M:SetSize(w) self.w=w end
 for w in ("SetHorizTile SetHyperlink SetVertTile SetVertexColor SetCreature SetFacing SetNumeric SetItemByID AddDoubleLine SetMultiLine SetScrollChild SetVerticalScroll HighlightText SetWordWrap SetTextInsets EnableKeyboard SetPropagateKeyboardInput SetAllPoints SetColorTexture SetWidth SetHeight SetTexture SetFont SetTextColor SetJustifyH SetShadowOffset SetShadowColor SetMovable SetClampedToScreen EnableMouse RegisterForDrag RegisterForClicks StartMoving StopMovingOrSizing SetUserPlaced SetToplevel Raise SetTextScale SetFromAlpha SetToAlpha SetDuration SetScaleFrom SetScaleTo IsPlaying SetLooping SetDegrees SetOffset SetSmoothing SetOrder SetStartDelay Play Stop SetAtlas SetAlpha SetDesaturated SetBlendMode SetHighlightTexture  SetHitRectInsets SetPortraitToAsset SetTitle SetVertexColor SetColorTexture SetScale SetUnit SetFacing SetAnimation SetHeight SetFixedFrameStrata SetFixedFrameLevel SetFrameLevel SetGradient SetRotation"):gmatch("%S+") do KNOWN[w]=true end
 bit=bit or {band=function(a,b) local r,m=0,1 while a>0 and b>0 do if a%2==1 and b%2==1 then r=r+m end a,b,m=math.floor(a/2),math.floor(b/2),m*2 end return r end} GetInventoryItemTexture=function() return 1 end
-for w in ("SetEnabled SetBagItem GetOwner SetJustifyV SetClipsChildren ClearModel SetKeepModelOnHide SetCamDistanceScale SetClampRectInsets"):gmatch("%S+") do KNOWN[w]=true end UnitIsVisible=function() return true end
+for w in ("GetModelFileID SetEnabled SetBagItem GetOwner SetJustifyV SetClipsChildren ClearModel SetKeepModelOnHide SetCamDistanceScale SetClampRectInsets"):gmatch("%S+") do KNOWN[w]=true end UnitIsVisible=function() return true end
 function M:SetScript(k,f) self.sc[k]=f end function M:GetScript(k) return self.sc[k] end
 function M:HookScript(k,f) local o=self.sc[k] self.sc[k]=function(...) if o then o(...) end f(...) end end
 function M:Show() local w=self.shown self.shown=true if not w and self.sc.OnShow then self.sc.OnShow(self) end end
@@ -207,6 +207,12 @@ combat=true fire("PLAYER_LEVEL_UP",14,10,0,1,0,2,0,0,0,secret) flush() assert(no
 local function txt() return T.spellTitle.text,T.hint.text end print(txt())
 fire("TRAINER_SHOW") flush() assert(FILT.unavailable==false and PixelHubDB.trainer.HUNTER[902].cost==300 and not PixelHubDB.trainer.HUNTER[904])
 fire("PLAYER_LEVEL_UP",16,10,0,1,0,2,0,0,0,0) flush() print(txt()) assert(T.spells[2].spell==903 and not T.spells[3].spell)
+-- personnage 3D de la carte : redemandé tant qu'il ne vient pas, laissé tranquille une fois là, redemandé si le jeu le vide, jamais plus de 15 fois
+do local m,asked,file=T.model,0,nil m.SetUnit=function() asked=asked+1 end m.GetModelFileID=function() return file end
+ local function pass(n) for i=1,n do T.age=1 T.sc.OnUpdate(T,.1) end end
+ fire("PLAYER_LEVEL_UP",15,10,0,1,0,2,0,0,0,0) flush() assert(asked==1,asked) pass(12) assert(asked==3,asked)
+ file=7 m.sc.OnModelLoaded(m) pass(30) assert(asked==3,asked) file=nil pass(6) assert(asked==4,asked) file=7 m.sc.OnModelLoaded(m) pass(30) assert(asked==4,asked)
+ file=nil pass(300) assert(asked==15,asked) fire("PLAYER_LEVEL_UP",15,10,0,1,0,2,0,0,0,0) flush() assert(asked==16,asked) m.SetUnit,m.GetModelFileID=nil,nil end
 fire("PLAYER_LEVEL_UP",15,10,0,1,0,2,0,0,0,0) flush() print(txt())
 T:Hide() math.randomseed(3) for _,f in ipairs(frames) do if f.w==150 and f.sc.OnClick then f.sc.OnClick(f) if T.shown then break end SlashCmdList.PIXELHUB("") end end assert(T.shown) for i=1,150 do if T.shown then T.sc.OnUpdate(T,.1) end if i==50 then print("APERCU",T.lines[5].value.text,T.lines[7].value.text,T.footer.text) end end assert(not T.shown)
 -- spoken
@@ -766,6 +772,35 @@ for _,f in ipairs(frames) do if f.parent==Q and f.sc.OnClick and f~=Q.wear then 
 IT[ring3].bind=0 fire("BAG_UPDATE_DELAYED") flush() assert(Q.shown and Q.found.link==ring3 and not Q.name.text:find("liera") and Q.title.text:find("Mieux")) IT[ring3].bind=2
 -- équipement automatique : objets liés seulement, une seule fois
 PixelHubDB.modules.gear.auto=true SlashCmdList.PIXELHUB("stuff") assert(EQ==nil and Q.shown and Q.found.link==good) BOUNDL=good fire("BAG_UPDATE_DELAYED") flush() assert(EQ[1]==good) EQ=nil fire("BAG_UPDATE_DELAYED") flush() assert(EQ==nil) PixelHubDB.modules.gear.auto=false
+-- annonce à l'écran : l'objet mis, ce qu'il remplace et le gain
+do local gt,NOW,wp,ss=GetTime,5000,WORN.player,_G.ITEM_MOD_AGILITY_SHORT GetTime=function() return NOW end ITEM_MOD_AGILITY_SHORT="Agilité" RESISTANCE0_NAME="Armure" EQ=nil
+ local n=60 local function mk(place,class,sub,st) n=n+1 return item(n,place,class,sub,1,st) end
+ local function wear(s,l) NOW=NOW+2 WORN.player[s]=l fire("PLAYER_EQUIPMENT_CHANGED",s,l==nil) end
+ local a1,a2,a3=mk("INVTYPE_CHEST",4,2,{[A]=4,RESISTANCE0_NAME=10}),mk("INVTYPE_CHEST",4,2,{[A]=10,RESISTANCE0_NAME=6}),mk("INVTYPE_CHEST",4,2,{[A]=1})
+ WORN.player={[5]=a1} fire("PLAYER_EQUIPMENT_CHANGED") flush()
+ wear(5,a2) local K for _,f in ipairs(frames) do if rawget(f,"rows") and rawget(f,"waiting") and rawget(f,"host") then K=f end end assert(K and K.shown)
+ local function live() local r={} for _,x in ipairs(K.rows) do if x.shown then r[#r+1]=x end end return r end local function pass(s) for i=1,s*10 do if K.shown then K.sc.OnUpdate(K,.1) end end end
+ local r=live() assert(#r==1 and r[1].name.text:find("O62") and r[1].title.text:find("O61"),r[1].title.text) assert(r[1].gain.text:find("%+%d+ %%") and r[1].stats.text:find("+6|r Agilité",1,true) and r[1].stats.text:find("-4|r Armure",1,true),r[1].stats.text)
+ pass(8) assert(not K.shown,"partie d'elle-même")
+ wear(5,a3) assert(not K.shown,"moins bien : rien") wear(5,a2) assert(not K.shown,"remis après l'avoir retiré : rien")
+ -- emplacement vide, puis cinq objets d'affilée : trois à la fois, les autres ensuite
+ local L6={} for i,p in ipairs({"INVTYPE_HEAD","INVTYPE_LEGS","INVTYPE_FEET","INVTYPE_WAIST","INVTYPE_HAND"}) do L6[i]=mk(p,4,2,{[A]=i}) end
+ for i,s in ipairs({1,7,8,6,10}) do wear(s,L6[i]) end r=live() assert(#r==3 and #K.waiting==2 and r[1].title.text:find("vide") and r[1].gain.text=="",#r) assert(r[1].name.text:find("O64") and r[3].name.text:find("O66")) pass(7) r=live() assert(#r==2 and #K.waiting==0 and r[2].name.text:find("O68")) pass(8) assert(not K.shown)
+ -- place : le coin en haut à gauche, sous le portrait du joueur s'il y est ; une place choisie à la main ne bouge pas
+ do local pf,db,at=PlayerFrame,PixelHubDB.positions.gearToast,nil PixelHubDB.positions.gearToast=nil K.SetPoint=function(_,p,_,_,x,y) at={p,x,y} end local H=UIParent:GetHeight()
+ local P=new("Frame") PlayerFrame=P P.GetEffectiveScale=function() return UIParent:GetEffectiveScale() end P.GetLeft=function() return 5 end P.GetBottom=function() return H-100 end local see=false P.IsVisible=function() return see end
+ local function go(a) at=nil wear(1,mk("INVTYPE_HEAD",4,2,{[A]=a})) assert(K.shown) pass(8) return at end
+ local t=go(20) assert(t[1]=="TOPLEFT" and t[2]==20 and t[3]==-20) see=true t=go(30) assert(t[3]==-108,t[3]) P.GetBottom=function() return 60 end t=go(40) assert(t[3]==-20) PixelHubDB.positions.gearToast={"TOP","TOP",0,-50} assert(go(50)==nil)
+ PixelHubDB.positions.gearToast,PlayerFrame,K.SetPoint=db,pf,nil end
+ -- deux mains contre une main et sa main gauche, dans les deux ordres du jeu : même gain, les deux objets cités
+ local m1,o1,big=mk("INVTYPE_WEAPON",2,7,{[A]=2}),mk("INVTYPE_HOLDABLE",4,0,{[A]=9}),nil local seen={} for turn=1,2 do big=mk("INVTYPE_2HWEAPON",2,10,{[A]=40}) WORN.player[16],WORN.player[17]=m1,o1 fire("PLAYER_EQUIPMENT_CHANGED") flush() NOW=NOW+2 WORN.player[16],WORN.player[17]=big,nil
+  if turn==1 then fire("PLAYER_EQUIPMENT_CHANGED",16,false) fire("PLAYER_EQUIPMENT_CHANGED",17,true) else fire("PLAYER_EQUIPMENT_CHANGED",17,true) fire("PLAYER_EQUIPMENT_CHANGED",16,false) end r=live() assert(#r==1 and r[1].title.text:find("+",1,true),r[1] and r[1].title.text) seen[turn]=r[1].gain.text pass(8) end assert(seen[1]==seen[2],seen[1]..seen[2])
+ -- bague : l'emplacement où elle est vraiment allée
+ WORN.player[11],WORN.player[12]=mk("INVTYPE_FINGER",4,0,{[A]=1}),mk("INVTYPE_FINGER",4,0,{[A]=5}) fire("PLAYER_EQUIPMENT_CHANGED") flush() wear(12,mk("INVTYPE_FINGER",4,0,{[A]=10})) r=live() assert(r[1].gain.text:find("+100 %",1,true),r[1].gain.text) pass(8)
+ -- option coupée, mode Édition, aperçu
+ PixelHubDB.modules.gear.toast=false wear(5,mk("INVTYPE_CHEST",4,2,{[A]=99})) assert(not K.shown) PixelHubDB.modules.gear.toast=true
+ NS.SetEnabled(NS.byKey.gear,false) wear(5,mk("INVTYPE_CHEST",4,2,{[A]=120})) assert(not K.shown) NS.SetEnabled(NS.byKey.gear,true)
+ GetTime,WORN.player,ITEM_MOD_AGILITY_SHORT=gt,wp,ss fire("PLAYER_EQUIPMENT_CHANGED") flush() flush() end
 -- spécialisation : talents, puis choix
 assert(my(good).gain>0) SPENT={1,0,9} UnitClass=function(u) if u=="party1" then return "Guerrier","WARRIOR" end return "Druide","DRUID" end fire("TRAIT_CONFIG_UPDATED") flush() TIPLINK=ring3 TIPF(GameTooltip,{id=1}) assert(said:find("Restauration"),said) SPENT={0,8,1} fire("TRAIT_CONFIG_UPDATED") flush() TIPF(GameTooltip,{id=1}) assert(said:find("Farouche")) SPENT={0,0,0} UnitClass=function(u) if u=="party1" then return "Guerrier","WARRIOR" end return "Chasseur","HUNTER" end fire("TRAIT_CONFIG_UPDATED") flush()
 -- son en mettant mieux, pas en mettant moins bien, en retirant, ni en rangeant la canne

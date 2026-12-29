@@ -60,6 +60,8 @@ Illustrations drawn from the addon's code with sample data, not screenshots.
 
 Want the matching interface too? [Pixel-UI Forever](https://github.com/Vieuxpixels/pixel-ui-forever) installs the same way. Each one works without the other.
 
+I also make [Pixel-Cards Forever](https://github.com/Vieuxpixels/pixel-cards-forever), an album of 425 Warcraft cards to collect while you play.
+
 ## Chat commands
 
 Type these in the chat. The French names work in an English client, and the other way round.
@@ -156,6 +158,8 @@ Illustrations faites à partir du code de l'addon avec des données d'exemple, p
 **Rien ne s'affiche ?** Le plus souvent, il y a un dossier de trop, comme `AddOns/PixelHub-X/PixelHub`. PixelHub doit être directement dans `AddOns`.
 
 Tu veux aussi l'interface assortie ? [Pixel-UI Forever](https://github.com/Vieuxpixels/pixel-ui-forever) s'installe de la même façon. Chacun marche sans l'autre.
+
+Je fais aussi [Pixel-Cards Forever](https://github.com/Vieuxpixels/pixel-cards-forever), un album de 425 cartes de Warcraft à collectionner en jouant.
 
 ## Commandes du chat
 

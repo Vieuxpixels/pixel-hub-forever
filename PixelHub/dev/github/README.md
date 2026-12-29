@@ -31,6 +31,26 @@ My game runs in French, so item, quest and place names show in French. On an Eng
 - **Group**: loot roll history and an end-of-dungeon podium
 - **Comfort**: info bar, minimap button drawer, windows you can move, mail, spell ranks, graphics presets, error log
 
+## New in 0.36.5
+
+- **Professions**: reagents you ask for from "Gear to craft" are now also bought from the vendor who sells them, once and only what you asked for. Hold Shift when opening the vendor to skip it
+- **Professions**: a "Create" button makes the item straight from "Gear to craft" or from its Crafting tab
+- **Gear**: when a quest offers a choice of items, a green arrow marks the biggest upgrade for you and a coin marks the one that sells for the most
+- **Info bar**: experience per hour, time to the next level and rested bonus left
+
+## New in 0.36.4
+
+- **Gear**: when a better item is equipped, a short announcement at the top left of the screen shows which one, what it replaces, the gain in percent and the stats that change. You can move it in Edit Mode, preview it or turn it off on the Gear page
+- **Level up**: if the game doesn't show your 3D character right away, it is asked for again
+
+## New in 0.36.3
+
+- **Auction house**: six fixes. An error when you switched tabs with a purchase waiting, a window stuck on "Searching...", filters ignored after "My next items", an extra click that could ask for a purchase again, prices from a neutral auction house mixed with your faction's, and a subtitle over the emblem
+- **Auction house**: a selling price you typed is no longer replaced when the listings refresh
+- **Professions**: "Gear to craft" opens on the profession you have open
+- **My next items**: the list no longer jumps back to the top
+- The selected tab is easier to spot, and the "About" page links to my other addons
+
 ## New in 0.36.2
 
 Illustrations drawn from the addon's code with sample data, not screenshots.
@@ -59,6 +79,8 @@ Illustrations drawn from the addon's code with sample data, not screenshots.
 **Nothing shows up?** The most common cause is one folder too many, like `AddOns/PixelHub-X/PixelHub`. PixelHub has to sit directly inside `AddOns`.
 
 Want the matching interface too? [Pixel-UI Forever](https://github.com/Vieuxpixels/pixel-ui-forever) installs the same way. Each one works without the other.
+
+I also make [Pixel-Cards Forever](https://github.com/Vieuxpixels/pixel-cards-forever), an album of 425 Warcraft cards to collect while you play.
 
 ## Chat commands
 
@@ -128,6 +150,26 @@ Les images plus haut montrent l'addon en anglais ; sur un client français, tout
 - **Groupe** : historique des jets de butin et podium de fin de donjon
 - **Confort** : barre d'infos, tiroir pour les boutons de la minicarte, fenêtres déplaçables, courrier, rangs de sorts, réglages graphiques, journal d'erreurs
 
+## Nouveautés de la 0.36.5
+
+- **Métiers** : les composants demandés depuis « Équipement à fabriquer » sont maintenant achetés aussi chez le marchand qui les vend, une seule fois et seulement ce que tu as demandé. Garde Maj enfoncée en ouvrant le marchand pour ne rien acheter
+- **Métiers** : un bouton « Créer » fabrique l'objet directement depuis « Équipement à fabriquer » ou depuis son onglet Fabrication
+- **Équipement** : quand une quête propose plusieurs objets au choix, une flèche verte marque celui qui t'améliore le plus et une pièce celui qui se revend le plus cher
+- **Barre d'infos** : expérience par heure, temps avant le prochain niveau et bonus de repos restant
+
+## Nouveautés de la 0.36.4
+
+- **Équipement** : quand un meilleur objet est équipé, une courte annonce en haut à gauche de l'écran montre lequel, ce qu'il remplace, le gain en % et les statistiques qui changent. Tu peux la déplacer en mode Édition, la tester ou la couper dans la page Équipement
+- **Passage de niveau** : si le jeu n'affiche pas tout de suite ton personnage 3D, il est redemandé
+
+## Nouveautés de la 0.36.3
+
+- **Hôtel des ventes** : six corrections. Une erreur en changeant d'onglet avec un achat en attente, une fenêtre bloquée sur « Recherche... », des filtres ignorés après « Mes prochains objets », un clic de trop qui pouvait redemander un achat, les prix d'un hôtel des ventes neutre mélangés à ceux de ta faction, et un sous-titre par-dessus l'emblème
+- **Hôtel des ventes** : le prix de vente que tu as tapé n'est plus remplacé quand les annonces se mettent à jour
+- **Métiers** : « Équipement à fabriquer » s'ouvre sur le métier affiché
+- **Mes prochains objets** : la liste ne remonte plus toute seule en haut
+- L'onglet choisi se voit mieux, et la page « À propos » donne les adresses de mes autres addons
+
 ## Nouveautés de la 0.36.2
 
 Illustrations faites à partir du code de l'addon avec des données d'exemple, pas des captures d'écran.
@@ -156,6 +198,8 @@ Illustrations faites à partir du code de l'addon avec des données d'exemple, p
 **Rien ne s'affiche ?** Le plus souvent, il y a un dossier de trop, comme `AddOns/PixelHub-X/PixelHub`. PixelHub doit être directement dans `AddOns`.
 
 Tu veux aussi l'interface assortie ? [Pixel-UI Forever](https://github.com/Vieuxpixels/pixel-ui-forever) s'installe de la même façon. Chacun marche sans l'autre.
+
+Je fais aussi [Pixel-Cards Forever](https://github.com/Vieuxpixels/pixel-cards-forever), un album de 425 cartes de Warcraft à collectionner en jouant.
 
 ## Commandes du chat
 

@@ -31,6 +31,13 @@ My game runs in French, so item, quest and place names show in French. On an Eng
 - **Group**: loot roll history and an end-of-dungeon podium
 - **Comfort**: info bar, minimap button drawer, windows you can move, mail, spell ranks, graphics presets, error log
 
+## New in 0.36.5
+
+- **Professions**: reagents you ask for from "Gear to craft" are now also bought from the vendor who sells them, once and only what you asked for. Hold Shift when opening the vendor to skip it
+- **Professions**: a "Create" button makes the item straight from "Gear to craft" or from its Crafting tab
+- **Gear**: when a quest offers a choice of items, a green arrow marks the biggest upgrade for you and a coin marks the one that sells for the most
+- **Info bar**: experience per hour, time to the next level and rested bonus left
+
 ## New in 0.36.4
 
 - **Gear**: when a better item is equipped, a short announcement at the top left of the screen shows which one, what it replaces, the gain in percent and the stats that change. You can move it in Edit Mode, preview it or turn it off on the Gear page
@@ -142,6 +149,13 @@ Les images plus haut montrent l'addon en anglais ; sur un client français, tout
 - **Nouveau dans la 0.36.2** : chances de progresser dans la fenêtre des métiers du jeu, équipement à te fabriquer, or par heure, meilleures heures de vente, prix partagés avec ta guilde (éteint par défaut), effets « Équipé : » et bonus d'ensemble comptés dans chaque comparaison
 - **Groupe** : historique des jets de butin et podium de fin de donjon
 - **Confort** : barre d'infos, tiroir pour les boutons de la minicarte, fenêtres déplaçables, courrier, rangs de sorts, réglages graphiques, journal d'erreurs
+
+## Nouveautés de la 0.36.5
+
+- **Métiers** : les composants demandés depuis « Équipement à fabriquer » sont maintenant achetés aussi chez le marchand qui les vend, une seule fois et seulement ce que tu as demandé. Garde Maj enfoncée en ouvrant le marchand pour ne rien acheter
+- **Métiers** : un bouton « Créer » fabrique l'objet directement depuis « Équipement à fabriquer » ou depuis son onglet Fabrication
+- **Équipement** : quand une quête propose plusieurs objets au choix, une flèche verte marque celui qui t'améliore le plus et une pièce celui qui se revend le plus cher
+- **Barre d'infos** : expérience par heure, temps avant le prochain niveau et bonus de repos restant
 
 ## Nouveautés de la 0.36.4
 

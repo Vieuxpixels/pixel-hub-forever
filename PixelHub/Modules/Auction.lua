@@ -62,11 +62,101 @@ local function Wanted(id)
 	for i, w in ipairs(M.Store().list) do if w.id == id then return w, i end end
 end
 
-function ns.AuctionNeed(id, count, name)
+-- Chez un marchand : ce que le joueur a demandé d'acheter pour fabriquer un objet (w.order) est pris dès que le marchand en vend.
+-- Une demande ne sert qu'une fois : les autres lignes de la liste ne sont jamais achetées seules.
+local counter, soon = false, false    -- marchand ouvert ; achat déjà prévu
+local asked = {}                      -- achats envoyés, en attente dans les sacs : objet -> { count, cost, goal, at }
+
+-- order.base : ce que le joueur avait à la première demande ; puis, par objet à fabriquer, ce qu'il faut en plus.
+-- Deux objets qui veulent la même bobine en demandent donc deux ; redemander le même objet ne change rien.
+local function Goal(order)
+	local goal = order.base
+	for key, more in pairs(order) do if key ~= "base" then goal = goal + more end end
+	return goal
+end
+
+local function Shop()
+	soon = false
+	if not counter or not ns.Active(KEY) or not ns.Opt(KEY, "merchant") then return end
+	local sold, money = {}, GetMoney()
+	for i = 1, GetMerchantNumItems() do
+		local info, id = C_MerchantFrame.GetItemInfo(i), GetMerchantItemID(i)
+		-- Seulement contre de l'or.
+		if info and id and (info.price or 0) > 0 and not info.hasExtendedCost and info.isPurchasable ~= false then sold[id] = { i, info } end
+	end
+	for _, w in ipairs(M.Store().list) do
+		local s, sent = sold[w.id], asked[w.id]
+		if w.order and s and not (sent and GetTime() - sent.at < 2) then
+			local index, info = s[1], s[2]
+			local have = C_Item.GetItemCount(w.id, true) or 0
+			local pack = math.max(1, info.stackCount or 1)
+			local packs = math.ceil((Goal(w.order) - have) / pack)
+			if packs <= 0 then w.order = nil end
+			if (info.numAvailable or -1) >= 0 then packs = math.min(packs, info.numAvailable) end
+			local cost = packs * info.price
+			if packs > 0 and cost > money then
+				ns.Print((L["pas assez d'or pour acheter %d x %s (%s)."]):format(packs * pack, Name(w), Coins(cost)))
+			elseif packs > 0 then
+				money = money - cost
+				asked[w.id] = { count = packs * pack, cost = cost, goal = have + packs * pack, at = GetTime() }
+				local most = math.max(1, math.floor((GetMerchantItemMaxStack(index) or pack) / pack))
+				while packs > 0 do
+					BuyMerchantItem(index, math.min(packs, most) * pack)
+					packs = packs - most
+				end
+			end
+		end
+	end
+end
+
+local function ShopSoon(delay)
+	if soon or not counter then return end
+	soon = true
+	C_Timer.After(delay, Shop)
+end
+
+-- Un petit délai : la réparation et la vente du gris passent d'abord, l'or est alors à jour.
+ns.On("MERCHANT_SHOW", function()
+	counter = true
+	if not IsShiftKeyDown() then ShopSoon(0.4) end
+end)
+ns.On("MERCHANT_CLOSED", function() counter = false end)
+
+-- L'achat n'est annoncé, et la ligne retirée, qu'une fois l'objet dans les sacs.
+ns.On("BAG_UPDATE_DELAYED", function()
+	for id, a in pairs(asked) do
+		local have = C_Item.GetItemCount(id, true) or 0
+		if have >= a.goal then
+			asked[id] = nil
+			local w, i = Wanted(id)
+			ns.Print((L["acheté : %d x %s pour %s."]):format(a.count, w and Name(w) or M.Name(id) or "?", Coins(a.cost)))
+			if w and w.order and have >= Goal(w.order) then
+				w.order = nil
+				if have >= (w.need or 0) then table.remove(M.Store().list, i) end
+			end
+			if window then Refresh() end
+		elseif GetTime() - a.at > 5 then asked[id] = nil end
+	end
+end)
+
+-- À ajouter au message, quand aucun marchand n'est ouvert.
+function ns.ShopHint()
+	return not counter and ns.Active(KEY) and ns.Opt(KEY, "merchant") and " " .. L["Ce qu'un marchand vend sera acheté dès que tu lui parles."] or ""
+end
+
+-- count : le nombre à avoir en tout. order : l'objet à fabriquer, pour acheter aussi chez le premier marchand qui en vend.
+function ns.AuctionNeed(id, count, name, order)
 	if not ns.Active(KEY) then return ns.Print(L["active le module Hôtel des ventes."]) end
 	local w = Wanted(id)
 	if w then w.need = math.max(w.need or 0, count or 0) else
-		table.insert(M.Store().list, { id = id, name = name or M.Name(id), need = count })
+		w = { id = id, name = name or M.Name(id), need = count }
+		table.insert(M.Store().list, w)
+	end
+	if order then
+		w.order = w.order or { base = C_Item.GetItemCount(id, true) or 0 }
+		w.order[order] = math.max(0, count - w.order.base)
+		w.need = math.max(w.need, Goal(w.order))
+		ShopSoon(0)
 	end
 	if window then Refresh() end
 end
@@ -335,7 +425,7 @@ local function Bought()
 	local w, i = Wanted(pick.id)
 	if w and w.need and w.need > 0 then
 		w.need = w.need - count
-		if w.need <= 0 then table.remove(M.Store().list, i) end
+		if w.need <= (C_Item.GetItemCount(w.id, true) or 0) then table.remove(M.Store().list, i) end
 	end
 	M.Search(pick.id, pick.key)
 	Refresh()
@@ -650,7 +740,9 @@ function Select(e)
 	Reset()
 	pick, lot, typed = e, nil, false
 	Say("")
-	sheet.count:SetText(tostring(e.count or (Wanted(e.id) or {}).need or 1))
+	-- La liste donne le total à avoir : on propose ce qui manque encore.
+	local need = (Wanted(e.id) or {}).need
+	sheet.count:SetText(tostring(e.count or need and math.max(1, need - (C_Item.GetItemCount(e.id, true) or 0)) or 1))
 	if tab == "sell" then Type((Suggest())) end
 	local class = select(6, C_Item.GetItemInfoInstant(e.id))
 	if M.open then
@@ -1656,6 +1748,7 @@ ns.NewModule({
 		{ key = "replace", name = L["Remplacer la fenêtre du jeu"], default = true },
 		{ key = "auto", name = L["Scanner à l'ouverture (une fois par quart d'heure)"], default = false },
 		{ key = "tip", name = L["Prix dans les infobulles (Maj : pile et fabrication)"], default = true },
+		{ key = "merchant", name = L["Acheter chez le marchand les composants demandés (Maj : non)"], default = true },
 		{ key = "guild", name = L["Partager les prix avec ma guilde"], default = false },
 	},
 	Enable = function() M.Listen() end,

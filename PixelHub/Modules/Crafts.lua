@@ -83,8 +83,9 @@ local function Skills()
 	local out = {}
 	for _, i in pairs({ GetProfessions() }) do
 		local name, _, rank, most, _, _, id, bonus = GetProfessionInfo(i)
+		local own = id -- le numéro que le jeu attend pour ouvrir le métier
 		rank, most, id = ns.Readable(rank), ns.Readable(most), LineOf(id, name)
-		if id and rank and most then table.insert(out, { id = id, name = name, rank = rank, most = most, bonus = ns.Readable(bonus) or 0 }) end
+		if id and rank and most then table.insert(out, { id = id, own = own, name = name, rank = rank, most = most, bonus = ns.Readable(bonus) or 0 }) end
 	end
 	table.sort(out, function(a, b) return a.id < b.id end)
 	return out
@@ -388,9 +389,10 @@ local function Where(e)
 end
 
 ---------------------------------------------------------------- fenêtre
-local function ToList(list)
-	for _, e in ipairs(list) do ns.AuctionNeed(e.id, e.count, M.Name(e.id)) end
-	if ns.Active("auction") then ns.Print((L["%d composant(s) dans ta liste d'achats de l'hôtel des ventes."]):format(#list)) end
+-- order : l'objet à fabriquer ; ses composants sont à acheter aussi chez le marchand. La liste veut le total à avoir, pas ce qui manque.
+local function ToList(list, order)
+	for _, e in ipairs(list) do ns.AuctionNeed(e.id, e.count + (C_Item.GetItemCount(e.id, true) or 0), M.Name(e.id), order) end
+	if ns.Active("auction") then ns.Print((L["%d composant(s) dans ta liste d'achats de l'hôtel des ventes."]):format(#list) .. (order and ns.ShopHint() or "")) end
 end
 
 -- Les composants d'une recette, avec ce que tu en as : « 3 / 8 », en vert quand il y a assez.
@@ -473,8 +475,10 @@ local function BuildWear(wide)
 		r.gain:SetPoint("TOPRIGHT", -44, -8)
 		r.cost = ns.Text(r, 11, nil, "RIGHT")
 		r.cost:SetPoint("BOTTOMRIGHT", -44, 7)
-		r.buy = ns.Button(r, "+", 28, function(self) ToList(self.lacking) end)
+		r.buy = ns.Button(r, "+", 28, function(self) ToList(self.lacking, r.entry.id) end)
 		r.buy:SetPoint("RIGHT", -8, 0)
+		r.make = ns.Button(r, L["Créer"], 62, function() ns.CraftMake(r.entry.r, r.entry.skill) end)
+		r.make:SetPoint("RIGHT", -8, 0)
 		r.buy:HookScript("OnEnter", function(self)
 			GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
 			GameTooltip:SetText(L["Ajouter à ma liste d'achats"], 1, 0.82, 0.36)
@@ -547,6 +551,11 @@ local function BuildWear(wide)
 				local lacking = Lacking(e.r)
 				r.buy.lacking = lacking
 				r.buy:SetShown(#lacking > 0)
+				-- Tout est là et la recette est connue : « Créer » prend la place du « + ».
+				local make = e.state == 1 and Ready(e.r) > 0
+				r.make:SetShown(make)
+				r.gain:SetPoint("TOPRIGHT", make and -78 or -44, -8)
+				r.cost:SetPoint("BOTTOMRIGHT", make and -78 or -44, 7)
 				local cost, guess = Parts(e.r)
 				r.cost:SetText(Ready(e.r) > 0 and GREEN .. L["composants réunis"] .. "|r" or (guess and "~ " or "") .. M.Coins(cost))
 			end
@@ -828,6 +837,30 @@ local function Opened()
 	local info = T.GetBaseProfessionInfo()
 	local id = info and LineOf(info.professionID, info.professionName)
 	for _, s in ipairs(id and Skills() or {}) do if s.id == id then return s end end
+end
+
+-- Pour la fiche d'un objet : la recette connue qui le fabrique, son métier, et vrai si les composants sont là.
+function ns.CraftKnown(item)
+	if not ns.Active(KEY) or not Uses() then return end
+	local mine, found, from = Mine(), nil, nil
+	for _, s in ipairs(Skills()) do
+		for _, r in ipairs(Recipes(s.id)) do
+			if r.item == item and mine[r.spell] then
+				if Ready(r) > 0 then return r, s, true end
+				found, from = found or r, from or s
+			end
+		end
+	end
+	return found, from, false
+end
+
+-- Fabrique un exemplaire. Toujours sur un clic du joueur ; le jeu veut que le métier soit ouvert.
+function ns.CraftMake(r, skill)
+	if Ready(r) == 0 then return ns.Print(L["il te manque des composants."]) end
+	local open = Opened()
+	if open and open.id == skill.id and C_TradeSkillUI.IsTradeSkillReady() then return C_TradeSkillUI.CraftRecipe(r.spell, 1, {}) end
+	if C_TradeSkillUI.OpenTradeSkill(skill.own) then ns.Print(L["métier ouvert : clique encore une fois sur Créer."])
+	else ns.Print(L["ouvre d'abord la fenêtre du métier."]) end
 end
 
 local byspell = {} -- métier -> sort -> recette

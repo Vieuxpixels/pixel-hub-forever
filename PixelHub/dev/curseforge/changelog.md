@@ -1,3 +1,19 @@
+## 0.36.5
+
+A /reload is enough if you are updating from 0.36.4.
+
+New:
+
+- Professions: reagents you ask for from "Gear to craft" or from an item's Crafting tab are now also bought from vendors. Talk to a vendor who sells them, or click while the vendor window is open. Only what you asked for is bought, once, and only with gold. Hold Shift when opening the vendor to skip it, or turn it off on the Auction house page
+- Professions: a "Create" button on "Gear to craft" and on the Crafting tab makes the item from there when you know the recipe and have the reagents. If the profession window is closed, the first click opens it
+- Gear: when a quest lets you choose between several items, a green arrow marks the biggest upgrade for your specialization and a coin marks the one vendors pay the most for. Shown in the quest giver's window and in the quest log. The choice stays yours, and it can be turned off on the Gear page
+- Info bar: experience per hour over the last half hour, time to the next level and rested bonus left. Each one can be turned off on the Info bar page, and they hide at the maximum level
+
+Fixed:
+
+- Auction house: the quantity suggested for an item on your shopping list no longer counts what you already have
+- Resources: long item names no longer run under the faction emblem
+
 ## 0.36.4
 
 A /reload is enough if you are updating from 0.36.3.

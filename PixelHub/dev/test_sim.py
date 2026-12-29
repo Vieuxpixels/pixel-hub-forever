@@ -57,6 +57,7 @@ function mk(n,p,x,w) local b=new("Button",n,p) b.cx=x b.w=w b.sc.OnClick=functio
 Minimap.w=140 Minimap.cx=0 MinimapCluster=new("Frame","MinimapCluster",UIParent) MinimapBackdrop=new("Frame","MinimapBackdrop",Minimap)
 other=mk("BlizzBtn",Minimap,80,32) custom=mk("CustomBtn",Minimap,80,32) anon=mk(nil,MinimapBackdrop,80,32) pin=mk("Foo1",Minimap,20,24) pin2=mk("HandyNotesPin1",Minimap,80,30)
 MerchantFrame=new("Frame","MerchantFrame",UIParent) MerchantFrame.TitleContainer=new("Frame",nil,MerchantFrame)
+QuestInfoFrame={} function QuestInfo_Display() end function QuestInfo_ShowRewards() end
 UISpecialFrames={} SlashCmdList={} STANDARD_TEXT_FONT="x"
 function strtrim(s) return (s:gsub("^%s+",""):gsub("%s+$","")) end
 function wipe(t) for k in pairs(t) do t[k]=nil end return t end
@@ -105,6 +106,7 @@ C_QuestLog={IsComplete=function() return false end,GetHeaderIndexForQuest=functi
 WorldMapFrame=new("Frame","WorldMapFrame",UIParent) CANV=new("Frame",nil,WorldMapFrame) CANV.w=1000 function M:GetHeight() return 1000 end function M:GetLeft() return 0 end function M:GetTop() return 0 end function M:GetRight() return 1000 end function M:GetBottom() return -1000 end
 WorldMapFrame.ScrollContainer=CANV WorldMapFrame.GetCanvas=function() return CANV end WorldMapFrame.GetCanvasScale=function() return 1 end WorldMapFrame.GetMapID=function() return 1 end WorldMapFrame.GetPinFrameLevelsManager=function() return {GetValidFrameLevel=function() return 2000 end} end
 function M:IsVisible() return self.shown end
+XP,XPM,REST,CAPPED=100,1000,nil,false function UnitXP() return XP end function UnitXPMax() return XPM end function GetXPExhaustion() return REST end GameRulesUtil={CanShowExperienceBar=function() return not CAPPED end}
 secret={} function issecretvalue(v) return v==secret end function canaccessvalue(v) return v~=secret end
 ''')
 lua.execute('PixelHubDB={modules={vendor={repair=true,junk=true},errors={popup=true},spells={bars=true},diagnostic={spoken=true},auction={auto=true}},mail={alts={Arthus={class="HUNTER",realm="R",faction="Horde"}},favorites={Arthus=true}}}')
@@ -162,6 +164,22 @@ lua.execute(r'''
 function fire(e,...) for _,f in ipairs(frames) do if f.sc.OnEvent and rawget(f,"ev") and f.ev[e] then local ok,er=pcall(f.sc.OnEvent,f,e,...) if not ok then error(er) end end end end
 fire("ADDON_LOADED","x") fire("PLAYER_LOGIN") flush()
 assert(NS.Active("infobar") and not NS.Active("invites"))
+do -- barre d'infos : expérience par heure, temps avant le niveau, repos
+local gt,now,ul,lvl=GetTime,100,UnitLevel,12 GetTime=function() return now end UnitLevel=function() return lvl end
+local m=NS.byKey.infobar local function has(t) for _,f in ipairs(frames) do if f.shown and f.text==t then return true end end end
+local function see(s,t) now=now+s m.Changed() assert(has(t),t) end
+see(0,"|cffffd100–|r XP/h") assert(has("Niv. 13 : |cffffd100–|r") and has("Repos |cff9d9d9d0%|r"))
+XP=200 see(30,"|cffffd100–|r XP/h") REST=455 see(30,"|cffffd1006 000|r XP/h") assert(has("Niv. 13 : |cffffd1008 min|r") and has("Repos |cff5aa9ff46%|r")) -- 100 en 60 s, reste 800
+XP,XPM,lvl=50,2000,13 see(540,"|cffffd1005 700|r XP/h") assert(has("Niv. 14 : |cffffd10021 min|r")) -- niveau passé : 800 + 50 ; 950 en 600 s
+XPM=2100 see(0,"|cffffd1005 700|r XP/h") -- maximum changé seul : pas un gain
+local t=PixelHubDB.xp m.Disable() now=now+60 m.Enable() assert(PixelHubDB.xp==t and t.total==950) -- /reload
+see(1200,"|cffffd1001 700|r XP/h") assert(t.total==850) assert(has("Niv. 14 : |cffffd1001 h 13|r")) -- le premier gain sort de la demi-heure
+XP=2050 see(1,"|cffffd1005 700|r XP/h") XP,XPM=100,90000 see(1,"|cffffd1006 000|r XP/h") XP=20100 see(1,"|cffffd10046,0 k|r XP/h")
+see(1900,"|cffffd100–|r XP/h") XP=20101 see(1,"|cffffd1002|r XP/h") assert(has("Niv. 14 : |cffffd100> 99 h|r"))
+XP=secret see(1,"|cffffd1002|r XP/h") XP=20101
+m.Disable() now=now+500 m.Enable() assert(PixelHubDB.xp~=t and PixelHubDB.xp.total==0) -- longue pause : on repart de zéro
+CAPPED=true m.Changed() for _,f in ipairs(frames) do assert(not (f.shown and type(f.text)=="string" and f.text:find("XP/h"))) end CAPPED=false
+XP,XPM,REST=100,1000,nil GetTime,UnitLevel=gt,ul m.Disable() PixelHubDB.xp=nil m.Enable() end
 do -- boutons effacés au survol (mUI)
 assert(db1.fadeOut and db1.parent~=Minimap) AL=nil db1.fadeOut:Play() assert(FADE=="stop" and AL==1) AL=nil db1:SetAlpha(0) assert(AL==1) end
 do -- bouton de minicarte
@@ -394,6 +412,21 @@ local want={} NS.AuctionNeed=function(id,n) want[id]=n end W.buy.sc.OnClick(W.bu
 C_TradeSkillUI.GetAllRecipeIDs=function() return {103} end C_TradeSkillUI.IsTradeSkillLinked=function() return false end C_TradeSkillUI.IsTradeSkillGuild=function() return false end P[601]=10 P[602]=5 fire("TRADE_SKILL_LIST_UPDATE") flush() for _,m in pairs(PixelHubDB.crafts) do assert(m[103]) end RK=45 W.Refresh() l=legs() assert(l[1].r.spell==103 or l[1].r.spell==104)
 W.goals[150].sc.OnClick(W.goals[150]) l=legs() assert(l[#l].to==150 and not l[#l].r,"trou annoncé") assert(W.sub.text:find("75")) P[601]=nil W.Refresh() assert(W.sub.text:find("scan"),W.sub.text) W.tabs[2].sc.OnClick(W.tabs[2])
 local other for _,tab in ipairs(W.tabs) do if tab.shown and tab.skill.id==186 then other=tab end end other.sc.OnClick(other) assert(#legs()==0 and W.scene.shown,"au maximum") W:Hide() PixelHubUses=real GetProfessions,GetProfessionInfo,CI.GetItemCount,M.Worth,M.VendorBuy,M.VendorSell,M.Price,M.Usual,M.Name,NS.AuctionNeed=gp,gi,ic,w,vb,vs,pr,us,nm,ns_ C_Spell.GetSpellName=sn PixelHubDB.crafts=nil PixelHubResources=nil end
+-- composants demandés, achetés chez le marchand
+do local CI,MF,M=C_Item,C_MerchantFrame,NS.Market local k={CI.GetItemCount,MF.GetItemInfo,GetMerchantNumItems,GetMerchantItemID,GetMoney,M.Name,GetTime,GetMerchantItemMaxStack,BuyMerchantItem}
+local bag,gold,now,got,goods={},1000,5e5,{},{{2320,10,1,-1},{2321,100,5,-1},{2324,25,1,1}} CI.GetItemCount=function(id) return bag[id] or 0 end GetMoney=function() return gold end GetTime=function() return now end M.Name=function(id) return "Obj"..id end
+GetMerchantNumItems=function() return #goods end GetMerchantItemID=function(i) return goods[i][1] end MF.GetItemInfo=function(i) local g=goods[i] return {price=g[2],stackCount=g[3],numAvailable=g[4],isPurchasable=true,hasExtendedCost=g[5] or false} end GetMerchantItemMaxStack=function() return 20 end
+BuyMerchantItem=function(i,n) got[#got+1]=goods[i][1].."x"..n bag[goods[i][1]]=(bag[goods[i][1]] or 0)+n end
+local list=M.Store().list for i=#list,1,-1 do list[i]=nil end local function buys() local t=table.concat(got," ") got={} return t end local function row(id) for _,w in ipairs(list) do if w.id==id then return w end end end
+shift=false fire("MERCHANT_CLOSED") NS.AuctionNeed(2320,1,"Fil",7001) NS.AuctionNeed(2320,1,"Fil",7001) NS.AuctionNeed(2320,1,"Fil",7002) NS.AuctionNeed(2318,8,"Cuir",7001) NS.AuctionNeed(2321,40,"Fil fin") flush() assert(buys()=="" and NS.ShopHint()~="","rien loin du marchand")
+fire("MERCHANT_SHOW") assert(NS.ShopHint()=="") flush() local b=buys() assert(b=="2320x2","deux objets, deux bobines ; le reste de la liste n'est pas acheté : "..b) fire("BAG_UPDATE_DELAYED") assert(not row(2320) and row(2318).order and row(2321))
+bag[2320]=0 fire("MERCHANT_CLOSED") now=now+9 fire("MERCHANT_SHOW") flush() assert(buys()=="","une demande ne sert qu'une fois")
+NS.AuctionNeed(2320,1,"Fil",7001) flush() assert(buys()=="2320x1","marchand déjà ouvert") NS.AuctionNeed(2320,1,"Fil",7001) flush() assert(buys()=="","pas deux fois avant la réponse") fire("BAG_UPDATE_DELAYED") fire("MERCHANT_CLOSED") now=now+9
+NS.AuctionNeed(2321,7,"Fil fin",7003) shift=true fire("MERCHANT_SHOW") flush() assert(buys()=="","Maj") shift=false fire("MERCHANT_CLOSED") gold=150 fire("MERCHANT_SHOW") flush() assert(buys()=="" and row(2321).order,"pas assez d'or") fire("MERCHANT_CLOSED") gold=1000 fire("MERCHANT_SHOW") flush() b=buys() assert(b=="2321x10","par paquets de cinq : "..b) fire("BAG_UPDATE_DELAYED") assert(row(2321) and not row(2321).order and row(2321).need==40,"l'autre besoin reste") now=now+9
+bag={} NS.AuctionNeed(2321,24,"Fil fin",7003) flush() b=buys() assert(b=="2321x20 2321x5","par piles : "..b) fire("BAG_UPDATE_DELAYED") now=now+9
+NS.AuctionNeed(2324,3,"Rare",7004) flush() assert(buys()=="2324x1","stock limité") fire("BAG_UPDATE_DELAYED") assert(row(2324).order) now=now+9 goods[3][4]=-1 goods[3][5]=true fire("MERCHANT_SHOW") flush() assert(buys()=="","contre des jetons : jamais") goods[3][5]=nil
+PixelHubDB.modules.auction.merchant=false fire("MERCHANT_SHOW") flush() assert(buys()=="") PixelHubDB.modules.auction.merchant=true fire("MERCHANT_SHOW") flush() b=buys() assert(b=="2324x2",b) fire("BAG_UPDATE_DELAYED") assert(not row(2324)) fire("MERCHANT_CLOSED")
+for i=#list,1,-1 do list[i]=nil end CI.GetItemCount,MF.GetItemInfo,GetMerchantNumItems,GetMerchantItemID,GetMoney,M.Name,GetTime,GetMerchantItemMaxStack,BuyMerchantItem=unpack(k,1,9) end
 -- métiers : équipement à fabriquer, et chances dans la fenêtre du jeu
 do local T,CI,M,I=C_TradeSkillUI,C_Item,NS.Market,{} for _,k in ipairs({"GetItemInfo","GetItemInfoInstant","GetItemCount","IsEquippedItem","RequestLoadItemDataByID"}) do I[k]=CI[k] or false end
 local keep={GetProfessions,GetProfessionInfo,PixelHubUses,PixelHubGear,M.Worth,M.VendorBuy,M.VendorSell,M.Name,NS.GearCan,NS.GearLabel,NS.AuctionNeed,T.IsTradeSkillLinked,T.IsTradeSkillGuild,T.GetBaseProfessionInfo,T.GetTradeSkillDisplayName,UnitLevel,PixelHubDB.crafts,NS.ResourceShow,T.GetRecipeInfo}
@@ -414,7 +447,11 @@ local function run() for _=1,6 do P.sc.OnUpdate(P,1) end end local function ids(
 run() assert(asked==2 and ids()=="802 801",ids()) assert(W.tabs[1].shown and W.tabs[1].skill.id==165 and not W.tabs[2].shown,"la cuisine n'habille personne")
 assert(P.rows[1].cost.text and P.rows[1].from.text:find("chez le maître") and P.rows[2].from.text:find("connue")) assert(not W.sub.text:find("Analyse") and W.sub.text:find("1 améliorations"),W.sub.text)
 -- 602 se fabrique avec deux 601, moins cher : la liste d'achats demande donc 2 + 2 fois 601
-P.rows[1].buy.sc.OnClick(P.rows[1].buy) assert(want[601]==4 and not want[602],"liste d'achats") want={} bag[602]=1 bag[601]=1 W.Refresh() P.rows[1].buy.sc.OnClick(P.rows[1].buy) assert(want[601]==1 and not want[602],"déjà en sac") bag[601]=2 W.Refresh() assert(not P.rows[1].buy.shown and P.rows[1].cost.text:find("réunis")) bag={}
+P.rows[1].buy.sc.OnClick(P.rows[1].buy) assert(want[601]==4 and not want[602],"liste d'achats") want={} bag[602]=1 bag[601]=1 W.Refresh() P.rows[1].buy.sc.OnClick(P.rows[1].buy) assert(want[601]==2 and not want[602],"déjà en sac : le total à avoir") bag[601]=2 W.Refresh() assert(not P.rows[1].buy.shown and P.rows[1].cost.text:find("réunis")) assert(not P.rows[1].make.shown,"recette pas connue")
+do local op,rd,cr,bi=T.OpenTradeSkill,T.IsTradeSkillReady,T.CraftRecipe,T.GetBaseProfessionInfo local opened,made,base=nil,nil,nil T.IsTradeSkillLinked=function() return false end T.IsTradeSkillGuild=function() return false end T.GetBaseProfessionInfo=function() return base end T.IsTradeSkillReady=function() return true end T.OpenTradeSkill=function(id) opened=id return true end T.CraftRecipe=function(id,n) made=id.."x"..n end
+bag={[601]=3} W.Refresh() local b=P.rows[2].make assert(not b.shown and P.rows[2].buy.shown) bag={[601]=4} W.Refresh() assert(b.shown and not P.rows[2].buy.shown,"créer")
+b.sc.OnClick(b) assert(opened==8197 and not made,"le métier s'ouvre d'abord, avec le numéro du jeu") base={professionID=8197,professionName="Couture"} b.sc.OnClick(b) assert(made=="201x1") made=nil bag={} b.sc.OnClick(b) assert(not made,"sans composants")
+local r,s,ok=NS.CraftKnown(801) assert(r.spell==201 and s.id==165 and ok==false) assert(NS.CraftKnown(802)==nil) T.OpenTradeSkill,T.IsTradeSkillReady,T.CraftRecipe,T.GetBaseProfessionInfo=op,rd,cr,bi end bag={}
 P.reach[2].sc.OnClick(P.reach[2]) run() assert(ids()=="803 802 801",ids()) P.reach[3].sc.OnClick(P.reach[3]) run() assert(ids()=="804 803 802 801",ids()) assert(P.rows[1].name.text:find("22") and P.rows[1].from.text:find("50"))
 for _,b in pairs(P.slots) do if b.slot==1 then b.sc.OnClick(b) end end assert(ids()=="804 802",ids()) for _,b in pairs(P.slots) do if b.slot==18 then b.sc.OnClick(b) end end assert(ids()=="" and P.scene.shown) P.slots[0].sc.OnClick(P.slots[0])
 for _,r in ipairs(P.rows) do if r.shown then r.sc.OnEnter(r) r.buy.sc.OnEnter(r.buy) end end local opened NS.ResourceShow=function(id,c) opened=c and id end P.rows[1].sc.OnClick(P.rows[1]) assert(opened==804)
@@ -534,6 +571,8 @@ SlashCmdList.PIXELHUB("point stop") F.rows[1].sc.OnClick(F.rows[1]) local L=Pixe
 WorldMapFrame.shown=false F.map.sc.OnClick(F.map) assert(OPENED==1411)
 for _,id in ipairs({2589,3371,2770,2840,4238,5083,6291,6358,6522,10940,11083,6308}) do HandleModifiedItemClick("|Hitem:"..id..":0|h") F.sc.OnShow(F) dump(id) end assert(F.title.text=="Poisson-chat moustachu cru")
 HandleModifiedItemClick("|Hitem:4238:0|h") F.sc.OnShow(F) assert(F.tabs.craft and F.sub.text=="Fabrication") F.rows[2].sc.OnClick(F.rows[2]) assert(F.back.shown) dump("composant") F.back.sc.OnClick(F.back) assert(F.title.text=="Sac en lin" and not F.back.shown)
+do local known,make,ready,made=NS.CraftKnown,NS.CraftMake,false,nil assert(not F.make.shown,"recette inconnue") NS.CraftKnown=function(id) assert(id==4238) return "recette","metier",ready end NS.CraftMake=function(r,s) made=r..s end
+F.sc.OnShow(F) assert(F.make.shown and not F.clear.shown and not F.map.shown) ready=true fire("BAG_UPDATE_DELAYED") F.make.sc.OnClick(F.make) assert(made=="recettemetier","créer depuis la fiche") F.tabs.world.sc.OnClick(F.tabs.world) assert(not F.make.shown) F.tabs.craft.sc.OnClick(F.tabs.craft) NS.CraftKnown,NS.CraftMake=known,make F.sc.OnShow(F) end
 for id in pairs(PixelHubResources.items) do HandleModifiedItemClick("|Hitem:"..id..":0|h") F.tabs.craft.sc.OnClick(F.tabs.craft) F.tabs.world.sc.OnClick(F.tabs.world) end
 local n=0 for id in pairs(PixelHubResources.items) do HandleModifiedItemClick("|Hitem:"..id..":0|h") n=n+1 if F.title.text=="?" then error(id) end end print("ITEMS",n)
 F.clear.sc.OnClick(F.clear) assert(PixelHubDB.resources==nil) draw() draw() for _,f in ipairs(frames) do if rawget(f,"dots") then for _,d in ipairs(f.dots) do assert(not d.shown) end end end
@@ -772,6 +811,24 @@ for _,f in ipairs(frames) do if f.parent==Q and f.sc.OnClick and f~=Q.wear then 
 IT[ring3].bind=0 fire("BAG_UPDATE_DELAYED") flush() assert(Q.shown and Q.found.link==ring3 and not Q.name.text:find("liera") and Q.title.text:find("Mieux")) IT[ring3].bind=2
 -- équipement automatique : objets liés seulement, une seule fois
 PixelHubDB.modules.gear.auto=true SlashCmdList.PIXELHUB("stuff") assert(EQ==nil and Q.shown and Q.found.link==good) BOUNDL=good fire("BAG_UPDATE_DELAYED") flush() assert(EQ[1]==good) EQ=nil fire("BAG_UPDATE_DELAYED") flush() assert(EQ==nil) PixelHubDB.modules.gear.auto=false
+-- récompenses de quête au choix : flèche sur le meilleur objet, pièce sur le mieux revendu ; les deux pages du jeu, et le journal
+do local RF,QL,SEL,PRICE,CNT,LOG=new("Frame"),{},7,{},{},nil RF.RewardButtons={} QuestInfoFrame.rewardsFrame=RF local gi2,sel=C_Item.GetItemInfo,C_QuestLog.GetSelectedQuest
+ C_Item.GetItemInfo=function(l) local r={gi2(l)} if not r[1] or PRICE[l]==nil then return end r[11]=PRICE[l] return unpack(r,1,14) end C_QuestLog.GetSelectedQuest=function() return SEL end
+ GetQuestItemLink=function(t,i) assert(t=="choice" and not LOG) return QL[i] end GetQuestLogItemLink=function(t,i) assert(t=="choice" and LOG) return QL[i] end GetQuestItemInfo=function(t,i) return "n",1,CNT[i] or 1 end GetQuestLogChoiceInfo=function(i) return "n",1,CNT[i] or 1 end
+ local function offer(list,fixed) QL=list for i=1,math.max(#list+(fixed or 0),#RF.RewardButtons) do local b=RF.RewardButtons[i] or new("Button",nil,RF) RF.RewardButtons[i]=b if not rawget(b,"Icon") then b.Icon=new("Texture",nil,b) end b.id=i b.GetID=function(s) return s.id end b.type=i<=#list and "choice" or "reward" b.objectType="item" b.questID=7 b.shown=i<=#list+(fixed or 0) end end
+ local tex=getmetatable(RF).SetAtlas getmetatable(RF).SetAtlas=function(o,a) rawset(o,"atlas",a) end
+ local function marks() local a,c="","" for i,b in ipairs(RF.RewardButtons) do for _,f in ipairs(frames) do if f.parent==b and f~=rawget(b,"Icon") and f.shown then local at=rawget(f,"atlas") if at=="coin-gold" then c=c..i elseif at=="bags-greenarrow" then a=a..i elseif at then error("texture "..tostring(at)) end end end end return a.."/"..c end
+ local function see(want,show) (show or QuestInfo_Display)() assert(marks()==want,marks().." au lieu de "..want) end
+ for _,l in ipairs({good,bad,mail,late,ring3,cape,two}) do PRICE[l]=10 end PRICE[mail]=90 RF.shown=true
+ offer({bad,good,mail}) see("2/3") see("2/3",QuestInfo_ShowRewards)
+ PRICE[mail]=10 see("2/") PRICE[good]=50 see("2/2") CNT[1]=20 see("2/1") CNT={}             -- même prix partout : pas de pièce ; un lot compte en entier
+ offer({good}) see("/") offer({bad,mail},2) see("/") offer({bad,good},1) see("2/2")            -- un seul objet, rien de mieux, récompenses fixes
+ offer({late,ring3}) see("2/") offer({late,bad}) see("1/")                                    -- mettable tout de suite d'abord, sinon l'objet d'un niveau à venir
+ PRICE[good]=nil offer({bad,good}) see("/") PRICE[good]=50 flush() assert(marks()=="2/2",marks()) -- objet chargé un peu après
+ PRICE[good]=nil see("/") for i=1,40 do flush() end PRICE[good]=50 flush() assert(marks()=="/","les essais s'arrêtent") -- le jeu ne répond pas
+ LOG=true QuestInfoFrame.questLog=true see("2/2") SEL=8 see("/") SEL=7 see("2/2") LOG=nil QuestInfoFrame.questLog=nil -- journal : seulement la quête sélectionnée
+ PixelHubDB.modules.gear.reward=false see("/") PixelHubDB.modules.gear.reward=true see("2/2") NS.SetEnabled(NS.byKey.gear,false) assert(marks()=="/") NS.SetEnabled(NS.byKey.gear,true) flush() assert(marks()=="2/2",marks())
+ RF.shown=false see("/") QuestInfoFrame.rewardsFrame=nil QuestInfo_Display() C_Item.GetItemInfo,C_QuestLog.GetSelectedQuest=gi2,sel getmetatable(RF).SetAtlas=tex end
 -- annonce à l'écran : l'objet mis, ce qu'il remplace et le gain
 do local gt,NOW,wp,ss=GetTime,5000,WORN.player,_G.ITEM_MOD_AGILITY_SHORT GetTime=function() return NOW end ITEM_MOD_AGILITY_SHORT="Agilité" RESISTANCE0_NAME="Armure" EQ=nil
  local n=60 local function mk(place,class,sub,st) n=n+1 return item(n,place,class,sub,1,st) end

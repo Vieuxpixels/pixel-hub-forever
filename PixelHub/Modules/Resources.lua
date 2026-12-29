@@ -500,11 +500,12 @@ local function Build()
 	table.insert(UISpecialFrames, "PixelHubResourcesFrame")
 	window.offset = 0
 	ns.Cover(window, "resources", 56)
-	ns.Emblem(window, 36):SetPoint("TOPRIGHT", -118, -14)
+	window.emblem = ns.Emblem(window, 36)
 	window.icon = ns.Icon(window, 40, "INV_Misc_QuestionMark")
 	window.icon:SetPoint("TOPLEFT", 18, -16)
 	window.title = ns.Title(window, 20)
 	window.title:SetPoint("TOPLEFT", 68, -18)
+	window.title:SetWordWrap(false)
 	window.sub = ns.Text(window, 12, C.dim)
 	window.sub:SetPoint("TOPLEFT", 68, -42)
 	ns.Button(window, "X", 26, function() window:Hide() end):SetPoint("TOPRIGHT", -14, -14)
@@ -590,12 +591,15 @@ local function Build()
 		for _, c in ipairs(found.craft) do
 			if c.head then recipe = recipe + 1 elseif recipe == 1 then
 				local missing = c.count - (C_Item.GetItemCount(c.id, true) or 0)
-				if missing > 0 then ns.AuctionNeed(c.id, c.count, c.name); count = count + 1 end
+				if missing > 0 then ns.AuctionNeed(c.id, c.count, c.name, found.id); count = count + 1 end
 			end
 		end
-		ns.Print(count > 0 and count .. L[" composant(s) ajouté(s) à ta liste d'achats."] or L["tu as déjà tous les composants."])
+		ns.Print(count > 0 and count .. L[" composant(s) ajouté(s) à ta liste d'achats."] .. ns.ShopHint() or L["tu as déjà tous les composants."])
 	end)
 	window.shop:SetPoint("BOTTOMLEFT", 18, 14)
+	-- Une recette que tu connais : la fabriquer d'ici.
+	window.make = ns.Button(window, L["Créer"], 110, function(self) ns.CraftMake(self.recipe, self.skill) end)
+	window.make:SetPoint("BOTTOMRIGHT", -18, 14)
 
 	function window.Refresh()
 		local list, Fill = {}, nil
@@ -636,10 +640,23 @@ local function Build()
 		for key, tab in pairs(window.tabs) do tab.On(view == key) end
 		if found and #found.craft == 0 and view ~= "craft" then window.tabs.craft.name:SetTextColor(unpack(C.dim)) end
 		window.back:SetShown(#trail > 0)
+		-- L'emblème se range contre la croix, ou contre « Retour » ; un nom long rétrécit pour ne pas passer dessous.
+		local edge = #trail > 0 and 118 or 46
+		window.emblem:SetPoint("TOPRIGHT", -edge, -14)
+		local room = WIDTH - edge - 36 - 68 - 8
+		window.title:SetWidth(0)
+		ns.Fit(window.title, room)
+		window.title:SetWidth(room)
 		window.map:SetShown(found ~= nil and #found.list > 0)
 		window.shop:SetShown(found ~= nil and view == "craft" and #found.craft > 0 and ns.Active("auction"))
 		if window.shop:IsShown() then window.map:Hide() end
-		window.clear:SetShown(found ~= nil and not window.shop:IsShown())
+		local recipe, skill, ready
+		if found and view == "craft" then recipe, skill, ready = ns.CraftKnown(found.id) end
+		window.make.recipe, window.make.skill = recipe, skill
+		window.make:SetShown(recipe ~= nil)
+		window.make:SetAlpha(ready and 1 or 0.5)
+		window.hint:SetPoint("BOTTOMRIGHT", -20, recipe and 46 or 22)
+		window.clear:SetShown(found ~= nil and not window.shop:IsShown() and not recipe)
 		window.offset = math.max(0, math.min(window.offset, #list - ROWS))
 		window.hint:SetText(#list > ROWS and L["Molette : suite"] or "")
 		for i, row in ipairs(window.rows) do
@@ -686,6 +703,10 @@ end
 
 ns.On("ZONE_CHANGED_NEW_AREA", function()
 	if window and window:IsShown() then window.Refresh() end
+end)
+-- Un achat ou une fabrication : les composants affichés suivent.
+ns.On("BAG_UPDATE_DELAYED", function()
+	if window and window:IsShown() and view == "craft" then window.Refresh() end
 end)
 
 ---------------------------------------------------------------- clic sur un objet

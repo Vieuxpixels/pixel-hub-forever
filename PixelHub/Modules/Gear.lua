@@ -430,6 +430,128 @@ local function Mark(frame)
 	end
 end
 
+---------------------------------------------------------------- récompenses de quête au choix
+-- Une flèche sur l'objet qui t'améliore le plus, une pièce sur celui qui se revend le mieux : fenêtre du donneur de quête et journal.
+local COIN = "coin-gold"
+local rewards = setmetatable({}, { __mode = "k" }) -- bouton de récompense -> { arrow, coin }
+
+-- Une petite plaque sombre au liseré de la couleur du thème, comme les fenêtres de Pixel-Hub et de Pixel-UI, avec un symbole du jeu dedans.
+-- Animée par le jeu lui-même, et seulement tant qu'elle est affichée : le liseré respire, la flèche monte et descend, la pièce tourne de temps en temps.
+local function Step(group, kind, order, time, wait)
+	local a = group:CreateAnimation(kind)
+	a:SetOrder(order)
+	a:SetDuration(time)
+	a:SetSmoothing("IN_OUT")
+	if wait then a:SetStartDelay(wait) end
+	return a
+end
+
+local function Alive(rim, sign, spin)
+	local breath, move = rim:CreateAnimationGroup(), sign:CreateAnimationGroup()
+	breath:SetLooping("BOUNCE")
+	local fade = Step(breath, "Alpha", 1, 0.9)
+	fade:SetFromAlpha(1)
+	fade:SetToAlpha(0.4)
+	if spin then
+		move:SetLooping("REPEAT")
+		for i = 1, 2 do -- la pièce se met sur la tranche, puis revient de face
+			local turn_ = Step(move, "Scale", i, 0.25, i == 1 and 1.4 or nil)
+			turn_:SetScaleFrom(i == 1 and 1 or 0.1, 1)
+			turn_:SetScaleTo(i == 1 and 0.1 or 1, 1)
+		end
+	else
+		move:SetLooping("BOUNCE")
+		Step(move, "Translation", 1, 0.55):SetOffset(0, 2)
+	end
+	return breath, move
+end
+
+local function Badge(button, corner, atlas, w, h, spin)
+	local size = button.smallItemButton and 14 or 17 -- les deux plaques tiennent l'une sur l'autre, même sur la petite icône du journal
+	local rim = button:CreateTexture(nil, "OVERLAY", nil, 5)
+	rim:SetSize(size, size)
+	rim:SetPoint(corner, button.Icon, corner, 0, 0)
+	local plate = button:CreateTexture(nil, "OVERLAY", nil, 6)
+	plate:SetColorTexture(0.07, 0.05, 0.05, 1)
+	plate:SetPoint("TOPLEFT", rim, "TOPLEFT", 1, -1)
+	plate:SetPoint("BOTTOMRIGHT", rim, "BOTTOMRIGHT", -1, 1)
+	local sign = button:CreateTexture(nil, "OVERLAY", nil, 7)
+	sign:SetAtlas(atlas)
+	sign:SetSize(size * w, size * h)
+	sign:SetPoint("CENTER", rim, "CENTER", 0, spin and 0 or -1)
+	local breath, move = Alive(rim, sign, spin)
+	local on
+	return function(show)
+		rim:SetColorTexture(C.gold[1], C.gold[2], C.gold[3], 1) -- relue à chaque fois : le thème peut changer
+		for _, t in ipairs({ rim, plate, sign }) do t:SetShown(show) end
+		if show == on then return end
+		on = show
+		for _, group in ipairs({ breath, move }) do
+			if show then group:Play() else group:Stop() end
+		end
+	end
+end
+
+local function MarkReward(button, best, dear)
+	local m = rewards[button]
+	if not m then
+		if not best and not dear then return end
+		m = { arrow = Badge(button, "BOTTOMLEFT", ARROW, 0.70, 0.74), coin = Badge(button, "TOPLEFT", COIN, 0.72, 0.72, true) }
+		rewards[button] = m
+	end
+	m.arrow(best)
+	m.coin(dear)
+end
+
+-- Les objets proposés, avec leur note et leur prix de revente. nil si le jeu ne les a pas encore tous chargés ; last : on se contente des effets déjà lus.
+local function Choices(frame, log, last)
+	local list = {}
+	for _, button in ipairs(frame.RewardButtons) do
+		if button:IsShown() and button.type == "choice" and button.objectType == "item" then
+			-- Dans le journal, le jeu répond pour la quête sélectionnée : elle a pu changer depuis l'affichage.
+			if log and C_QuestLog.GetSelectedQuest() ~= button.questID then return {} end
+			local i = button:GetID()
+			local link = ns.Readable((log and GetQuestLogItemLink or GetQuestItemLink)("choice", i))
+			local name, need, price, _
+			if link then name, _, _, _, need, _, _, _, _, _, price = C_Item.GetItemInfo(link) end
+			if not name then return end
+			local count
+			if log then _, _, count = GetQuestLogChoiceInfo(i) else _, _, count = GetQuestItemInfo("choice", i) end
+			local r = Judge(link, me)
+			if r and r.late and not last then return end
+			local later = (need or 0) > me.level
+			table.insert(list, { button = button, price = (price or 0) * math.max(1, ns.Readable(count) or 1),
+				later = later, gain = r and r.better and (later or Wearable(link)) and r.gain or nil })
+		end
+	end
+	return list
+end
+
+local turn = 0 -- un nouvel affichage annule les essais du précédent
+local function PaintRewards(try)
+	local info = QuestInfoFrame
+	local frame = info and info.rewardsFrame
+	if not frame or not frame.RewardButtons then return end
+	turn = turn + 1
+	for _, button in ipairs(frame.RewardButtons) do MarkReward(button, false, false) end
+	if not ns.Active(KEY) or not ns.Opt(KEY, "reward") or not me.class or not frame:IsShown() then return end
+	try = try or 1
+	local list = Choices(frame, info.questLog, try >= 12)
+	if not list then
+		local mine = turn
+		if try < 12 then C_Timer.After(0.3, function() if turn == mine then PaintRewards(try + 1) end end) end
+		return
+	end
+	if #list < 2 then return end
+	local best, top, low
+	for _, c in ipairs(list) do
+		-- Ce que tu peux mettre tout de suite passe avant ce qui attend un niveau.
+		if c.gain and (not best or best.later and not c.later or best.later == c.later and c.gain > best.gain) then best = c end
+		top, low = math.max(top or 0, c.price), math.min(low or c.price, c.price)
+	end
+	for _, c in ipairs(list) do MarkReward(c.button, c == best, top > low and c.price == top) end
+end
+
 local function BagFrames()
 	local list = {}
 	if ContainerFrameCombinedBags then table.insert(list, ContainerFrameCombinedBags) end
@@ -796,6 +918,7 @@ local function Later()
 		ReadMe()
 		waiting = false
 		MarkAll()
+		PaintRewards()
 		Consider()
 		if ns.LootChanged then ns.LootChanged() end
 		if waiting and again < 10 then
@@ -816,6 +939,10 @@ ns.On("PLAYER_REGEN_DISABLED", function() if card then card:Hide() end end)
 ns.On("PLAYER_LOGIN", function()
 	TooltipDataProcessor.AddTooltipPostCall(Enum.TooltipDataType.Item, OnTooltip)
 	for _, frame in ipairs(BagFrames()) do hooksecurefunc(frame, "UpdateItems", Mark) end
+	-- Les modèles de page gardent leur propre référence à QuestInfo_ShowRewards : il faut suivre les deux fonctions.
+	for _, name in ipairs({ "QuestInfo_Display", "QuestInfo_ShowRewards" }) do
+		if _G[name] then hooksecurefunc(name, function() PaintRewards() end) end
+	end
 end)
 
 function ns.GearCommand()
@@ -837,12 +964,13 @@ ns.NewModule({
 	options = {
 		{ key = "tip", name = L["Comparaison dans les infobulles"], default = true },
 		{ key = "arrow", name = L["Flèche verte sur les objets meilleurs, dans les sacs"], default = true },
+		{ key = "reward", name = L["Récompenses de quête : flèche sur le meilleur objet, pièce sur le mieux revendu"], default = true },
 		{ key = "toast", name = L["Annoncer à l'écran l'objet mis et son gain"], default = true },
 		{ key = "popup", name = L["Me proposer d'équiper un objet meilleur"], default = true },
 		{ key = "group", name = L["Évaluer aussi l'équipement du groupe pour les jets"], default = true },
 		{ key = "auto", name = L["Équiper tout seul, hors combat, sauf ce qui se lierait"], default = false },
 	},
-	Changed = function() MarkAll(); Later() end,
+	Changed = function() MarkAll(); PaintRewards(); Later() end,
 	Enable = function()
 		ticker = C_Timer.NewTicker(2.5, InspectNext)
 		Later()
@@ -853,6 +981,7 @@ ns.NewModule({
 		Silence()
 		if card then card:Hide() end
 		MarkAll()
+		PaintRewards()
 	end,
 	BuildPage = function(page, anchor, width)
 		ReadMe()

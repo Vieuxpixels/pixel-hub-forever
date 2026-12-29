@@ -7,6 +7,13 @@ It also dresses up for your faction: red and leather for the Horde, blue and ste
 ![Horde side](hub)
 ![Alliance side](alliance)
 
+## New in 0.36.5
+
+- **Professions**: reagents you ask for from "Gear to craft" are now also bought from the vendor who sells them, once and only what you asked for. Hold Shift when opening the vendor to skip it
+- **Professions**: a "Create" button makes the item straight from "Gear to craft" or from its Crafting tab
+- **Gear**: when a quest offers a choice of items, a green arrow marks the biggest upgrade for you and a coin marks the one that sells for the most
+- **Info bar**: experience per hour, time to the next level and rested bonus left
+
 ## What I use it for the most
 
 **Finding my next upgrade.** The Items window goes through quests, vendors, the auction house, creatures, dungeons and crafting, and tells you what would really improve your gear at your level. Click a line and it takes you there. Easy stuff comes first: a quest you already have beats a rare drop two zones away.
@@ -78,5 +85,12 @@ J'en avais assez d'empiler des addons qui ne se ressemblent pas. J'ai donc rempl
 Hôtel des ventes avec historique des prix, prochains objets à aller chercher, trajets qui suivent les routes (et prennent le bateau, le zeppelin ou le tram quand il le faut), balises dessinées au-dessus des plantes et des filons, album de récolte à compléter, tri des sacs avec la raison de chaque avis, chemin le moins cher pour monter un métier (et, dans la 0.36.2, les chances de progresser de chaque recette et l'équipement à se fabriquer), suites secrètes pas à pas, pêche à une touche, courrier, jets de butin, livres de bibliothèque, bilan de personnage, et un podium avec feux d'artifice à la fin des donjons (oui, c'est inutile, et c'est ce que je préfère).
 
 L'habillage suit votre faction, Horde ou Alliance. L'addon est entièrement en français sur un client français. Tapez **/ph** pour commencer.
+
+## Nouveautés de la 0.36.5
+
+- **Métiers** : les composants demandés depuis « Équipement à fabriquer » sont maintenant achetés aussi chez le marchand qui les vend, une seule fois et seulement ce que tu as demandé. Garde Maj enfoncée en ouvrant le marchand pour ne rien acheter
+- **Métiers** : un bouton « Créer » fabrique l'objet directement depuis « Équipement à fabriquer » ou depuis son onglet Fabrication
+- **Équipement** : quand une quête propose plusieurs objets au choix, une flèche verte marque celui qui t'améliore le plus et une pièce celui qui se revend le plus cher
+- **Barre d'infos** : expérience par heure, temps avant le prochain niveau et bonus de repos restant
 
 L'addon est encore jeune : je le teste sur quelques personnages de bas niveau, surtout un chasseur de la Horde niveau 14 et un chaman de l'Alliance niveau 22. Les autres classes et le haut niveau restent à éprouver. Rien ne se vend, ne se répare ni ne se refuse tout seul tant que vous ne l'avez pas activé. Si quelque chose cloche, dites-le-moi en commentaire, en français sans problème.

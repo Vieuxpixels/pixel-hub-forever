@@ -31,6 +31,10 @@ My game runs in French, so item, quest and place names show in French. On an Eng
 - **Group**: loot roll history and an end-of-dungeon podium
 - **Comfort**: info bar, minimap button drawer, windows you can move, mail, spell ranks, graphics presets, error log
 
+## New in 0.36.7
+
+- **Professions** — Recipes to learn shows missing recipes in green at your skill level and in grey for later. Select a recipe to see known trainers, vendors, quest givers and creatures, then request directions.
+
 ## New in 0.36.6
 
 - **Gear**: item tooltips show the gain or loss in percent for every role of your class, yours first, in red when the item isn't made for that role. It also works on a recipe that makes a piece of gear
@@ -157,6 +161,10 @@ Les images plus haut montrent l'addon en anglais ; sur un client français, tout
 - **Nouveau dans la 0.36.2** : chances de progresser dans la fenêtre des métiers du jeu, équipement à te fabriquer, or par heure, meilleures heures de vente, prix partagés avec ta guilde (éteint par défaut), effets « Équipé : » et bonus d'ensemble comptés dans chaque comparaison
 - **Groupe** : historique des jets de butin et podium de fin de donjon
 - **Confort** : barre d'infos, tiroir pour les boutons de la minicarte, fenêtres déplaçables, courrier, rangs de sorts, réglages graphiques, journal d'erreurs
+
+## Nouveautés de la 0.36.7
+
+- **Métiers** — « Recettes à apprendre » affiche en vert les recettes de ton niveau et en gris celles à venir. Choisis une recette pour voir les maîtres, marchands, quêtes ou créatures connus et tracer le chemin.
 
 ## Nouveautés de la 0.36.6
 

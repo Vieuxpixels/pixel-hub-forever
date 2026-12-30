@@ -978,11 +978,363 @@ local function BuildRuns()
 	end
 end
 
+---------------------------------------------------------------- page « JcJ »
+-- Deux vues : par champ de bataille (compteurs du jeu, depuis la création du personnage) et les parties notées une à une.
+local LINES, view, field, span, everyone, down, sample = 10, "fields", 0, -1, false, 0, nil
+local SPANS = { { -1, L["Tout"] }, { 6, L["7 jours"] }, { 29, L["30 jours"] } }
+local RESULTS = { won = { L["Victoire"], 0.35, 0.85, 0.45 }, lost = { L["Défaite"], 1, 0.42, 0.31 }, draw = { L["Match nul"], 0.8, 0.8, 0.8 }, left = { L["Quittée"], 0.63, 0.60, 0.56 } }
+local GRID = { { "blows", L["Coups fatals"], 446 }, { "kills", L["Victoires hon."], 536 }, { "deaths", L["Morts"], 586 }, { "damage", L["Dégâts"], 672 }, { "heal", L["Soins"], 752 }, { "honor", L["Honneur"], 828 } }
+
+local function Percent(part) return part and (L["%d %%"]):format(part * 100 + 0.5) or "-" end
+local function Average(n, times) return times > 0 and ns.Decimal(("%.1f"):format(n / times)) or "-" end
+local function RateColor(part)
+	if not part then return 0.63, 0.60, 0.56 end
+	if part >= 0.5 then return 0.35, 0.85, 0.45 end
+	return 1, 0.42, 0.31
+end
+local function FieldOf(map) for _, b in ipairs(R.BATTLES) do if b.map == map then return b end end end
+
+-- Des chiffres inventés, pour voir la page avant sa première partie. Rien n'est enregistré.
+local function Sample()
+	local values, matches = { honor = 1284, killed = 212, duelsWon = 31, duelsLost = 24, bgBlows = 0, bg = 0, bgWon = 0 }, {}
+	for i, n in ipairs({ { 64, 37, 512, 148, 171 }, { 41, 19, 366, 97, 122 }, { 12, 7, 214, 25, 38 }, { 23, 11, 149, 52, 67 } }) do
+		local b = R.BATTLES[i]
+		for k, key in ipairs(R.COUNTS) do values[key .. b.map] = n[k] end
+		for k, goal in ipairs(b.goals) do values["goal" .. goal[1]] = n[1] * (4 - k) end
+		values.bg, values.bgWon, values.bgBlows = values.bg + n[1], values.bgWon + n[2], values.bgBlows + n[4]
+	end
+	local now = time()
+	for i = 1, 26 do
+		local b, won = R.BATTLES[i * 7 % 4 + 1], i * 5 % 9 < 5
+		table.insert(matches, { map = b.map, at = now - (27 - i) * 21000, time = 560 + i * 97 % 900, result = i == 14 and "left" or won and "won" or "lost", blows = i ~= 14 and i * 3 % 8 or nil, kills = 9 + i * 11 % 28,
+			deaths = i * 5 % 7, damage = 8200 + i * 7919 % 31000, heal = i * 613 % 4200, honor = won and 210 + i * 17 % 90 or 80 + i * 13 % 50, goals = { { b.goals[1][2], 1 + i % 3 } } })
+	end
+	return { name = L["Exemple"], values = values, rank = 4, matches = matches }
+end
+
+-- Les chiffres à montrer : l'exemple, tous tes personnages réunis, ou la fiche regardée.
+local function Fighters()
+	if sample then return sample end
+	local out, store = { values = {}, matches = {} }, R.Store()
+	local shown, guids = Shown(), {}
+	for guid, c in pairs(store.chars) do
+		if everyone and c.own or not everyone and c == shown then
+			guids[guid] = true
+			for key, n in pairs(c.values) do out.values[key] = (out.values[key] or 0) + n end
+		end
+	end
+	if everyone then out.name = L["Tous mes personnages"]
+	elseif shown then
+		out.name, out.rank, out.other = Colored(shown.name or "?", shown.class), shown.rank, not shown.own
+		out.alliance = shown.faction == "Alliance"
+	end
+	for _, m in ipairs(store.matches) do if guids[m.owner] then table.insert(out.matches, m) end end
+	return out
+end
+
+local function RankText(rank, alliance)
+	if not rank then return "" end
+	if rank <= 0 then return L["Rang JcJ : aucun"] end
+	local title = _G["PVP_RANK_" .. (4 + rank) .. "_" .. (alliance and 1 or 0)]
+	return L["Rang JcJ : "] .. rank .. (type(title) == "string" and " (" .. title .. ")" or "")
+end
+
+local function BuildBattles()
+	local p = Page("pvp")
+	p.views = {}
+	for i, v in ipairs({ { "fields", L["Par champ de bataille"] }, { "matches", L["Mes parties"] } }) do
+		local b = ns.Button(p, v[2], i == 1 and 170 or 120, function() view, down = v[1], 0; window.Refresh() end)
+		b:SetHeight(24)
+		b:SetPoint("TOPLEFT", (i - 1) * 176, 0)
+		p.views[v[1]] = b
+	end
+	p.every = ns.Button(p, "", 180, function()
+		if sample then sample = nil else everyone, down = not everyone, 0 end
+		window.Refresh()
+	end)
+	p.every:SetHeight(24)
+	p.every:SetPoint("TOPRIGHT")
+	p.name = ns.Text(p, 13, nil, "RIGHT")
+	p.name:SetPoint("RIGHT", p.every, "LEFT", -12, 0)
+	p.name:SetWidth(340)
+	p.name:SetWordWrap(false)
+	local w = (WIDE - 30) / 4
+	local function Tiles(parent, y, list)
+		local set = {}
+		for i, t in ipairs(list) do
+			set[i] = Tile(parent, w, t[1], t[2], t[3])
+			set[i]:SetPoint("TOPLEFT", (i - 1) * (w + 10), y)
+		end
+		return set
+	end
+	-- Le bas de la page : quelques chiffres côte à côte.
+	local function Strip(parent, labels)
+		local s = Panel(parent, WIDE, 48)
+		s:SetPoint("BOTTOMLEFT")
+		s.cells = {}
+		for i, label in ipairs(labels) do
+			local cell = CreateFrame("Frame", nil, s)
+			cell:SetSize(WIDE / #labels, 48)
+			cell:SetPoint("LEFT", (i - 1) * WIDE / #labels, 0)
+			local value, text = ns.Text(cell, 15, nil, "CENTER"), ns.Text(cell, 11, C.dim, "CENTER")
+			value:SetPoint("TOP", 0, -7)
+			text:SetPoint("BOTTOM", 0, 7)
+			text:SetText(label)
+			s.cells[i] = value
+		end
+		return s
+	end
+
+	-- Vue 1 : une carte par champ de bataille.
+	local f = CreateFrame("Frame", nil, p)
+	f:SetAllPoints()
+	p.fields = f
+	f.tiles = Tiles(f, -32, { { "arena", "Achievement_BG_masterofallBGs", L["Taux de victoire"] }, { "path", "Achievement_BG_winWSG", L["Parties jouées"] },
+		{ "gear", "Achievement_BG_killingblow_most", L["Coups fatals en champ"] }, { "invites", "INV_Sword_27", L["Victoires honorables"] } })
+	f.cards = {}
+	local wide, tall = (WIDE - 10) / 2, 170
+	for i, b in ipairs(R.BATTLES) do
+		local card = ns.Banner(f, b.art, wide, tall, 0.4, 0.94)
+		card:SetPoint("TOPLEFT", (i - 1) % 2 * (wide + 10), -114 - math.floor((i - 1) / 2) * (tall + 10))
+		ns.Icon(card, 34, b.icon):SetPoint("TOPLEFT", 10, -10)
+		-- Les textes sont posés sur un voile sombre, pour rester lisibles sur la peinture.
+		local veil = Paint(card, 0, 0, 0, 0.5, "BORDER")
+		veil:SetPoint("BOTTOMLEFT", 1, 1)
+		veil:SetSize(wide - 2, 104)
+		local name = ns.Title(card, 16)
+		name:SetPoint("TOPLEFT", 54, -18)
+		name:SetText(b.name)
+		card.rate = ns.Title(card, 26, C.text, "RIGHT")
+		card.rate:SetPoint("TOPRIGHT", -14, -14)
+		card.back = Paint(card, 0, 0, 0, 0.6, "ARTWORK")
+		card.back:SetPoint("TOPLEFT", 12, -72)
+		card.back:SetSize(wide - 24, 8)
+		card.fill = card:CreateTexture(nil, "OVERLAY")
+		card.fill:SetPoint("TOPLEFT", 12, -72)
+		card.fill:SetHeight(8)
+		card.count = ns.Text(card, 13)
+		card.count:SetPoint("TOPLEFT", 12, -88)
+		card.cells = {}
+		for k, label in ipairs({ L["Coups fatals"], L["Victoires honorables"], L["Morts"] }) do
+			local value, text = ns.Text(card, 14), ns.Text(card, 11, C.dim)
+			value:SetPoint("TOPLEFT", 12 + (k - 1) * 134, -108)
+			text:SetPoint("TOPLEFT", 12 + (k - 1) * 134, -127)
+			text:SetText(label)
+			card.cells[k] = value
+		end
+		card.goals = ns.Text(card, 12, C.dim)
+		card.goals:SetPoint("BOTTOMLEFT", 12, 8)
+		card.goals:SetWidth(wide - 24)
+		card.goals:SetWordWrap(false)
+		card:EnableMouse(true)
+		card:SetScript("OnMouseUp", function() view, field, down = "matches", b.map, 0; window.Refresh() end)
+		card:SetScript("OnEnter", function(self)
+			GameTooltip:SetOwner(self, "ANCHOR_CURSOR")
+			GameTooltip:AddLine(L["Clic : voir tes parties ici"], 0.45, 0.85, 0.45)
+			GameTooltip:Show()
+		end)
+		card:SetScript("OnLeave", function() GameTooltip:Hide() end)
+		f.cards[i] = card
+	end
+	f.strip = Strip(f, { L["Duels gagnés"], L["Duels perdus"], L["Tué par un joueur"], L["Coups fatals par partie"], L["Champ favori"] })
+
+	-- Vue 2 : les parties notées par Pixel-Hub.
+	local g = CreateFrame("Frame", nil, p)
+	g:SetAllPoints()
+	p.matches = g
+	g.filters, g.spans = {}, {}
+	local x = 0
+	local function Filter(set, key, label, width, onClick)
+		local b = ns.Button(g, label, width, function() onClick(); down = 0; window.Refresh() end)
+		b:SetHeight(24)
+		b:SetPoint("TOPLEFT", x, -32)
+		x = x + width + 6
+		set[key] = b
+	end
+	Filter(g.filters, 0, L["Tous"], 70, function() field = 0 end)
+	for _, b in ipairs(R.BATTLES) do Filter(g.filters, b.map, b.short, 100, function() field = b.map end) end
+	x = WIDE - 3 * 96 - 12
+	for _, s in ipairs(SPANS) do Filter(g.spans, s[1], s[2], 96, function() span = s[1] end) end
+	g.tiles = Tiles(g, -64, { { "arena", "Achievement_BG_masterofallBGs", L["Taux de victoire"] }, { "levelup", "Achievement_BG_winbyten", L["Série en cours"] },
+		{ "gear", "Achievement_BG_killingblow_most", L["Fatals / morts par partie"] }, { "report", "Achievement_BG_topDPS", L["Honneur par partie"] } })
+	g.heads = {}
+	for _, col in ipairs(GRID) do
+		local t = ns.Text(g, 11, C.dim, "RIGHT")
+		t:SetPoint("TOPRIGHT", g, "TOPLEFT", col[3], -146)
+		t:SetText(col[2])
+		table.insert(g.heads, t)
+	end
+	g.rows = {}
+	for i = 1, LINES do
+		local r = CreateFrame("Frame", nil, g)
+		r:SetSize(WIDE, 28)
+		r:SetPoint("TOPLEFT", 0, -163 - (i - 1) * 30)
+		Paint(r, 0, 0, 0, 0.42):SetAllPoints()
+		r.mark = Paint(r, 1, 1, 1, 1, "ARTWORK")
+		r.mark:SetPoint("LEFT")
+		r.mark:SetSize(4, 28)
+		r.result, r.place, r.when = ns.Text(r, 13), ns.Text(r, 13), ns.Text(r, 11, C.dim)
+		r.result:SetPoint("LEFT", 14, 0)
+		r.place:SetPoint("LEFT", 92, 0)
+		r.place:SetWidth(160)
+		r.place:SetWordWrap(false)
+		r.when:SetPoint("LEFT", 258, 0)
+		for _, col in ipairs(GRID) do
+			r[col[1]] = ns.Text(r, 13, nil, "RIGHT")
+			r[col[1]]:SetPoint("RIGHT", r, "LEFT", col[3], 0)
+		end
+		r:EnableMouse(true)
+		r:SetScript("OnEnter", function(self)
+			local m = self.match
+			if not m then return end
+			GameTooltip:SetOwner(self, "ANCHOR_CURSOR")
+			GameTooltip:AddLine(self.title, 1, 0.82, 0.36)
+			local c = R.Store().chars[m.owner or ""]
+			if c then GameTooltip:AddLine(Colored(c.name or "?", c.class)) end
+			if m.time > 0 then GameTooltip:AddDoubleLine(L["Durée"], Length(m.time), 0.63, 0.60, 0.56, 1, 1, 1) end
+			for _, goal in ipairs(m.goals or {}) do GameTooltip:AddDoubleLine(goal[1], Count(goal[2]), 0.63, 0.60, 0.56, 1, 1, 1) end
+			GameTooltip:Show()
+		end)
+		r:SetScript("OnLeave", function() GameTooltip:Hide() end)
+		g.rows[i] = r
+	end
+	g.strip = Strip(g, { L["Parties"], L["Durée moyenne"], L["Record de coups fatals"], L["Record de dégâts"], L["Record de soins"], L["Meilleure série"] })
+	g.scene = ns.Banner(g, "alterac", WIDE, 300, 0.5, 0.8)
+	g.scene:SetPoint("TOPLEFT", 0, -163)
+	local words = CreateFrame("Frame", nil, g.scene)
+	words:SetSize(560, 110)
+	words:SetPoint("CENTER")
+	ns.Skin(words, false, 0.88)
+	g.words = ns.Text(words, 14, nil, "CENTER")
+	g.words:SetPoint("CENTER", 0, 18)
+	g.words:SetWidth(520)
+	ns.Button(words, L["Voir un exemple"], 160, function() sample, field, span, down = Sample(), 0, -1, 0; window.Refresh() end):SetPoint("BOTTOM", 0, 10)
+	p:EnableMouseWheel(true)
+	p:SetScript("OnMouseWheel", function(_, delta)
+		if view ~= "matches" then return end
+		down = down - delta
+		window.Refresh()
+	end)
+
+	local function RefreshFields(who)
+		local v = who.values
+		local played, won = v.bg or 0, v.bgWon or 0
+		local rate = played > 0 and won / played or nil
+		f.tiles[1].value:SetText(Percent(rate))
+		f.tiles[1].value:SetTextColor(RateColor(rate))
+		f.tiles[1].gain:SetText(played > 0 and GOOD .. Count(won) .. "|r - " .. BAD .. Count(math.max(0, played - won)) .. "|r" or "")
+		f.tiles[2].value:SetText(Count(played))
+		f.tiles[3].value:SetText(Count(v.bgBlows))
+		f.tiles[4].value:SetText(Count(v.honor))
+		local favorite, most = "-", 0
+		for i, card in ipairs(f.cards) do
+			local b = R.BATTLES[i]
+			local function Of(key) return v[key .. b.map] or 0 end
+			local n, wins = Of("played"), Of("won")
+			local part = n > 0 and wins / n or nil
+			if n > most then favorite, most = b.short, n end
+			card.rate:SetText(Percent(part))
+			card.rate:SetTextColor(RateColor(part))
+			card.fill:SetShown(wins > 0)
+			card.fill:SetWidth(math.max(1, (wide - 24) * math.min(1, part or 0)))
+			card.fill:SetColorTexture(RateColor(part))
+			card.count:SetText(n == 0 and L["Pas encore joué"] or (L["%s jouées   %s gagnées   %s sans victoire"]):format(Count(n), GOOD .. Count(wins) .. "|r", BAD .. Count(math.max(0, n - wins)) .. "|r"))
+			for k, key in ipairs({ "blows", "kills", "deaths" }) do
+				local total = Of(key)
+				card.cells[k]:SetText(Count(total) .. (n > 0 and (L["  |cffa09a90%s par partie|r"]):format(Average(total, n)) or ""))
+				ns.Fit(card.cells[k], 128)
+			end
+			local goals = {}
+			for _, goal in ipairs(b.goals) do table.insert(goals, goal[2] .. " : |cffffffff" .. Count(v["goal" .. goal[1]]) .. "|r") end
+			card.goals:SetText(table.concat(goals, "     "))
+		end
+		local cells = f.strip.cells
+		cells[1]:SetText(Count(v.duelsWon))
+		cells[2]:SetText(Count(v.duelsLost))
+		cells[3]:SetText(Count(v.killed))
+		cells[4]:SetText(Average(v.bgBlows or 0, played))
+		cells[5]:SetText(favorite)
+	end
+
+	local function RefreshMatches(who)
+		for key, b in pairs(g.filters) do b:SetAlpha(key == field and 1 or 0.5) end
+		for key, b in pairs(g.spans) do b:SetAlpha(key == span and 1 or 0.5) end
+		local list, since = {}, span >= 0 and R.Day() - span
+		for _, m in ipairs(who.matches) do
+			if (field == 0 or m.map == field) and (not since or R.Day(m.at) >= since) then table.insert(list, m) end
+		end
+		local sum = R.Sum(list)
+		g.tiles[1].value:SetText(Percent(sum.rate))
+		g.tiles[1].value:SetTextColor(RateColor(sum.rate))
+		g.tiles[1].gain:SetText(sum.rate and GOOD .. sum.won .. "|r - " .. BAD .. sum.lost .. "|r" or "")
+		local run = math.abs(sum.streak)
+		g.tiles[2].value:SetText(run == 0 and "-" or run .. " " .. (sum.streak > 0 and (run > 1 and L["victoires"] or L["victoire"]) or run > 1 and L["défaites"] or L["défaite"]))
+		g.tiles[2].value:SetTextColor(RateColor(run > 0 and (sum.streak > 0 and 1 or 0) or nil))
+		g.tiles[3].value:SetText(sum.scored > 0 and Average(sum.blows, sum.scored) .. " / " .. Average(sum.deaths, sum.scored) or "-")
+		g.tiles[4].value:SetText(sum.scored > 0 and Count(sum.honor / sum.scored) or "-")
+		g.scene:SetShown(#list == 0)
+		for _, t in ipairs(g.heads) do t:SetShown(#list > 0) end
+		g.words:SetText(who.other and L["Les parties d'un autre joueur ne sont pas visibles. Ses totaux sont dans « Par champ de bataille »."]
+			or #who.matches > 0 and L["Aucune partie avec ce filtre."]
+			or L["Tes prochaines parties s'inscriront ici une par une. Celles d'avant sont déjà comptées dans « Par champ de bataille »."])
+		down = math.max(0, math.min(down, #list - LINES))
+		for i, r in ipairs(g.rows) do
+			local m = list[#list - down - i + 1] -- la plus récente en haut
+			r.match = m
+			r:SetShown(m ~= nil)
+			if m then
+				local result, b = RESULTS[m.result], FieldOf(m.map)
+				r.title = b and b.name or m.place or "?"
+				r.mark:SetColorTexture(result[2], result[3], result[4], 1)
+				r.result:SetText(result[1])
+				r.result:SetTextColor(result[2], result[3], result[4])
+				r.place:SetText(r.title)
+				r.when:SetText(date(L["%d/%m %H:%M"], m.at))
+				for _, col in ipairs(GRID) do r[col[1]]:SetText(m.blows and Count(m[col[1]]) or "-") end
+			end
+		end
+		local cells = g.strip.cells
+		cells[1]:SetText(sum.total .. (#list > LINES and L["  |cffa09a90(molette : suite)|r"] or ""))
+		cells[2]:SetText(sum.timed > 0 and Length(sum.time / sum.timed) or "-")
+		for i, key in ipairs({ "blows", "damage", "heal" }) do cells[i + 2]:SetText(sum.top[key] and Count(sum.top[key]) or "-") end
+		cells[6]:SetText(sum.best > 0 and sum.best .. " " .. (sum.best > 1 and L["victoires"] or L["victoire"]) or "-")
+	end
+
+	function p.Refresh()
+		local who = Fighters()
+		for key, b in pairs(p.views) do b:SetAlpha(key == view and 1 or 0.5) end
+		p.every.Label(sample and L["Fermer l'exemple"] or everyone and L["Ce personnage"] or L["Tous mes personnages"])
+		local rank = RankText(who.rank, who.alliance)
+		p.name:SetText((who.name or "") .. (rank ~= "" and "   |cffa09a90" .. rank .. "|r" or ""))
+		f:SetShown(view == "fields")
+		g:SetShown(view == "matches")
+		if view == "fields" then RefreshFields(who) else RefreshMatches(who) end
+	end
+end
+
 ---------------------------------------------------------------- page « Mes héros »
 local HEROES, below, others = 11, 0, false
 local COLS = { { "level", L["Niveau"], 330 }, { "kills", L["Tués"], 420 }, { "quests", L["Quêtes"], 510 }, { "deaths", L["Morts"], 590 }, { "money", L["Or"], 730 } }
 local function BuildHeroes()
 	local p = Page("heroes")
+	-- Retirer une fiche : un premier clic demande confirmation, le second supprime. Le personnage joué reste.
+	local sure
+	local function Remove(guid)
+		if guid == select(2, R.Mine()) then return end
+		if sure == guid then
+			sure = nil
+			R.Store().chars[guid] = nil
+			if who == guid then who = nil end
+		else
+			sure = guid
+			C_Timer.After(4, function()
+				if sure ~= guid then return end
+				sure = nil
+				if R.Visible() then window.Refresh() end
+			end)
+		end
+		window.Refresh()
+	end
 	p.look = ns.Button(p, L["Regarder ma cible"], 160, function() R.Inspect("target") end)
 	p.look:SetHeight(24)
 	p.look:SetPoint("TOPLEFT")
@@ -1015,21 +1367,26 @@ local function BuildHeroes()
 			r[col[1]]:SetPoint("RIGHT", r, "LEFT", col[3], 0)
 		end
 		r.at = ns.Text(r, 11, C.dim, "RIGHT")
-		r.at:SetPoint("RIGHT", -10, 0)
+		r.at:SetPoint("RIGHT", -42, 0)
+		r.drop = ns.Button(r, "X", 100, function() Remove(r.guid) end)
+		r.drop:SetSize(24, 24)
+		r.drop:SetPoint("RIGHT", -8, 0)
+		r.drop:HookScript("OnEnter", function(self)
+			GameTooltip:SetOwner(self, "ANCHOR_TOP")
+			GameTooltip:AddLine(L["Retirer de la liste"], 1, 0.82, 0.36)
+			GameTooltip:Show()
+		end)
+		r.drop:HookScript("OnLeave", function() GameTooltip:Hide() end)
 		r:SetScript("OnClick", function(self, mouse)
-			if mouse == "RightButton" then
-				local _, me = R.Mine()
-				if self.guid ~= me then R.Store().chars[self.guid] = nil end
-			else
-				who, tab = self.guid, "me"
-				if select(2, R.Mine()) == who then who = nil end
-			end
+			if mouse == "RightButton" then return Remove(self.guid) end
+			who, tab = self.guid, "me"
+			if select(2, R.Mine()) == who then who = nil end
 			window.Refresh()
 		end)
 		r:SetScript("OnEnter", function(self)
 			GameTooltip:SetOwner(self, "ANCHOR_CURSOR")
 			GameTooltip:AddLine(L["Clic : ouvrir sa fiche"], 0.45, 0.85, 0.45)
-			GameTooltip:AddLine(L["Clic droit : retirer de la liste"], 0.45, 0.85, 0.45)
+			if self.guid ~= select(2, R.Mine()) then GameTooltip:AddLine(L["Clic droit : retirer de la liste"], 0.45, 0.85, 0.45) end
 			GameTooltip:Show()
 		end)
 		r:SetScript("OnLeave", function() GameTooltip:Hide() end)
@@ -1068,7 +1425,11 @@ local function BuildHeroes()
 				r.level:SetText(c.level or "?")
 				for _, key in ipairs({ "kills", "quests", "deaths" }) do r[key]:SetText(Count(c.values[key])) end
 				r.money:SetText(c.money and Coins(c.money) or "|cffa09a90-|r")
-				r.at:SetText(c.at and date(L["%d/%m"], c.at) or "")
+				local asking = sure == r.guid
+				r.drop:SetShown(r.guid ~= select(2, R.Mine()))
+				r.drop:SetWidth(asking and 100 or 24)
+				r.drop.Label(asking and BAD .. L["Supprimer ?"] .. "|r" or "X")
+				r.at:SetText(not asking and c.at and date(L["%d/%m"], c.at) or "")
 			end
 		end
 		p.hint:SetText((others and "" or L["Un personnage apparaît ici après sa première connexion avec ce module.  "]) .. (#list > HEROES and L["Molette : suite"] or ""))
@@ -1077,7 +1438,7 @@ end
 
 ---------------------------------------------------------------- fenêtre
 local TABS = { { "me", L["Personnage"], "report", "INV_Misc_Note_02" }, { "gold", L["Or"], "loot", "INV_Misc_Coin_02" }, { "fight", L["Combats"], "arena", "Ability_DualWield" },
-	{ "runs", L["Donjons"], "books", "Achievement_BG_winWSG" }, { "heroes", L["Mes héros"], "levelup", "INV_Misc_GroupLooking" } }
+	{ "runs", L["Donjons"], "books", "INV_Misc_Bone_HumanSkull_01" }, { "pvp", L["JcJ"], "invites", "Achievement_BG_winWSG" }, { "heroes", L["Mes héros"], "levelup", "INV_Misc_GroupLooking" } }
 local function Build()
 	window = CreateFrame("Frame", "PixelHubReportFrame", UIParent)
 	window:Hide()
@@ -1098,7 +1459,7 @@ local function Build()
 	ns.Emblem(window, 40):SetPoint("TOPRIGHT", -54, -16)
 	ns.Button(window, "X", 28, function() window:Hide() end):SetPoint("TOPRIGHT", -16, -18)
 	window.pages, window.tabs = {}, {}
-	local w = (WIDE - 32) / 5
+	local w = (WIDE - (#TABS - 1) * 8) / #TABS
 	for i, t in ipairs(TABS) do
 		local b = ns.PictureTab(window, w, 38, t[3], t[4], t[2], function()
 			tab = t[1]
@@ -1111,6 +1472,7 @@ local function Build()
 	BuildGold()
 	BuildFight()
 	BuildRuns()
+	BuildBattles()
 	BuildHeroes()
 	function window.Refresh()
 		for key, b in pairs(window.tabs) do b.On(key == tab) end
@@ -1131,7 +1493,7 @@ function R.Changed(guid)
 end
 ns.On("PLAYER_REGEN_DISABLED", function() if R.Visible() and tab == "fight" then window.Refresh() end end)
 
-local WORDS = { ["or"] = "gold", gold = "gold", fight = "fight", fights = "fight", dungeon = "runs", dungeons = "runs", heroes = "heroes", combat = "fight", combats = "fight", stats = "fight", donjon = "runs", donjons = "runs", heros = "heroes", ["héros"] = "heroes" }
+local WORDS = { ["or"] = "gold", gold = "gold", fight = "fight", fights = "fight", dungeon = "runs", dungeons = "runs", heroes = "heroes", pvp = "pvp", jcj = "pvp", bg = "pvp", combat = "fight", combats = "fight", stats = "fight", donjon = "runs", donjons = "runs", heros = "heroes", ["héros"] = "heroes" }
 function ns.ReportCommand(words)
 	if not ns.Active(KEY) then return ns.Print(L["le module Bilan n'est pas actif."]) end
 	words = strtrim(words or "")
@@ -1156,7 +1518,7 @@ ns.NewModule({
 	art = "warrior-arms",
 	group = L["Personnage"],
 	name = L["Bilan"],
-	desc = L["Ta vie en chiffres : créatures, quêtes, morts, métiers, l'or gagné et dépensé par source, tes combats, et le podium de chaque donjon. |cffffd15c/ph bilan|r ouvre la fenêtre."],
+	desc = L["Ta vie en chiffres : créatures, quêtes, morts, métiers, l'or gagné et dépensé par source, tes combats, tes champs de bataille, et le podium de chaque donjon. |cffffd15c/ph bilan|r ouvre la fenêtre, |cffffd15c/ph jcj|r tes champs de bataille."],
 	default = true,
 	options = { { key = "card", name = L["Podium du groupe à la fin d'un donjon"], default = true } },
 	Enable = R.Start,

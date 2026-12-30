@@ -3,10 +3,10 @@ local ADDON, ns = ...
 local L = ns.L
 
 ns.modules, ns.byKey = {}, {}
-ns.version = "0.36.5"
+ns.version = "0.36.6"
 ns.author = "Vieuxpixels"
 ns.home = "https://github.com/Vieuxpixels/pixel-hub-forever"
-ns.born, ns.updated = "2026-12-22", "2026-12-29" -- première version, et date de celle-ci (page À propos) : à changer à chaque version
+ns.born, ns.updated = "2026-12-22", "2026-12-30" -- première version, et date de celle-ci (page À propos) : à changer à chaque version
 
 -- « 2026-12-23 » s'écrit 23/12/2026 en français ; ailleurs on garde la forme internationale, sans ambiguïté.
 function ns.Date(iso)
@@ -160,6 +160,8 @@ SlashCmdList.PIXELHUB = function(msg)
 		ns.LootCommand(msg:sub(6))
 	elseif msg:match("^bilan") then
 		ns.ReportCommand(msg:sub(6))
+	elseif msg == "jcj" or msg == "pvp" or msg == "bg" then
+		ns.ReportCommand("pvp")
 	elseif msg == "objets" or msg == "objet" then
 		ns.UpgradesCommand()
 	elseif msg == "stuff" or msg == "equipement" or msg == "équipement" then

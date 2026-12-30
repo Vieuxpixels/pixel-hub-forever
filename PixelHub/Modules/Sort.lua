@@ -161,6 +161,7 @@ local function Gear(item)
 			if waits[item.link] <= 20 then missing, late = true, true end
 			return "unsure", L["effet spécial, difficile à noter"]
 		end
+		if r and r.unfit and r.gain > 0 then return "unsure", L["pas les statistiques de ton rôle : à toi de voir"] end
 		if r and r.gain > 0 then
 			if item.need > UnitLevel("player") then return "keep", (L["mieux que ce que tu portes, au niveau %d"]):format(item.need) end
 			if r.better then return "keep", L["mieux que ce que tu portes"] end

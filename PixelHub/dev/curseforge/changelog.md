@@ -1,3 +1,20 @@
+## 0.36.6
+
+A /reload is enough if you are updating from 0.36.5.
+
+New:
+
+- Gear: item tooltips now show the gain or loss in percent for every role of your class, yours first: damage, tank and healing. The other roles can be turned off on the Gear page
+- Gear: druids now have two Feral roles, damage (cat) and tank (bear), each with its own stat values. Pick yours on the Gear page
+- Gear: an item whose stats are not for a role now shows a red negative percent for that role, however weak the item you wear is. The number is how much less it is worth than the same item with the right stats. Such items are no longer suggested or equipped automatically
+- Gear: with an empty slot, the tooltip gives the gain over all your gear
+- Report: new PvP tab (/ph pvp). Win rate, matches, killing blows, honorable kills, deaths and objectives for Warsong Gulch, Arathi Basin, Alterac Valley and the Darkspear Islands, since your character was created. From now on every match is also listed with its result, honor, duration and, when the game lets addons read them, its scores, with filters by battleground and period, your current streak and your records. For one character or all of them
+- Report: a cross at the end of each line of "My heroes" removes a character you no longer play. Click it twice to confirm. A character that still exists comes back the next time you log in with it
+
+Fixed:
+
+- Gear: nothing was shown when hovering a recipe that makes a piece of gear, for example at a profession trainer
+
 ## 0.36.5
 
 A /reload is enough if you are updating from 0.36.4.

@@ -14,7 +14,7 @@ local ARROW = "bags-greenarrow"
 -- holy fire nature frost shadow arcane : dégâts d'une école ; critm crits critr, hitm hits hitr : en mêlée, avec les sorts, à distance ;
 -- mp5 ; arm : armure ; def / block : défense, valeur de blocage ; dps, odps, rdps : arme principale, secondaire, à distance ;
 -- crit hit haste exp dodge parry blockr : en score, comme le jeu les transmet.
--- Dans l'ordre des arbres du jeu. role : à défaut de talents lisibles. usual : la spécialisation supposée sans aucun point.
+-- Dans l'ordre des arbres du jeu, puis l'ours du druide : même arbre que le félin, mais pas les mêmes statistiques. role : à défaut de talents lisibles. usual : la spécialisation supposée sans aucun point.
 local SPECS = {
 	WARRIOR = { { L["Armes"], "arms" }, { L["Fureur"], "fury" }, { "Protection", "protection", "TANK" }, usual = 1 },
 	PALADIN = { { L["Sacré"], "holy", "HEALER" }, { "Protection", "protection", "TANK" }, { L["Vindicte"], "retribution" }, usual = 3 },
@@ -24,7 +24,7 @@ local SPECS = {
 	SHAMAN = { { L["Élémentaire"], "elemental" }, { L["Amélioration"], "enhancement" }, { L["Restauration"], "restoration", "HEALER" }, usual = 2 },
 	MAGE = { { L["Arcanes"], "arcane" }, { L["Feu"], "fire" }, { L["Givre"], "frost" }, usual = 3 },
 	WARLOCK = { { "Affliction", "affliction" }, { L["Démonologie"], "demonology" }, { "Destruction", "destruction" }, usual = 1 },
-	DRUID = { { L["Équilibre"], "balance" }, { L["Farouche"], "feral", "TANK" }, { L["Restauration"], "restoration", "HEALER" }, usual = 2 },
+	DRUID = { { L["Équilibre"], "balance" }, { L["Farouche (dégâts)"], "feral" }, { L["Restauration"], "restoration", "HEALER" }, { L["Farouche (tank)"], "bear", "TANK" }, usual = 2 },
 }
 
 local tuned = {}
@@ -90,7 +90,7 @@ local function Uses(who, class, sub, place)
 end
 
 -- Statistiques qui ne servent pas à tout le monde. Les écoles de magie comptent comme des dégâts des sorts, pour la spécialisation qui s'en sert.
-local FIGHTS = { WARRIOR = true, ROGUE = true, HUNTER = true, ["PALADIN/protection"] = true, ["PALADIN/retribution"] = true, ["SHAMAN/enhancement"] = true, ["DRUID/feral"] = true }
+local FIGHTS = { WARRIOR = true, ROGUE = true, HUNTER = true, ["PALADIN/protection"] = true, ["PALADIN/retribution"] = true, ["SHAMAN/enhancement"] = true, ["DRUID/feral"] = true, ["DRUID/bear"] = true }
 local SCHOOLS = { holy = {}, fire = {}, nature = {}, frost = {}, shadow = {}, arcane = {} }
 for spec, list in pairs({ ["PRIEST/shadow"] = "shadow", ["WARLOCK/affliction"] = "shadow", ["WARLOCK/demonology"] = "shadow", ["WARLOCK/destruction"] = "shadow fire", ["MAGE/arcane"] = "arcane", ["MAGE/fire"] = "fire",
 	["MAGE/frost"] = "frost", ["DRUID/balance"] = "nature arcane", ["SHAMAN/elemental"] = "nature", ["SHAMAN/enhancement"] = "nature", ["PALADIN/retribution"] = "holy", ["PALADIN/protection"] = "holy" }) do
@@ -102,7 +102,7 @@ local function Useful(stat, who)
 	local spec = who.class .. "/" .. SPECS[who.class][who.spec][2]
 	if stat == "sp" then return "sd", "heal" end
 	if SCHOOLS[stat] then return SCHOOLS[stat][spec] and stat or nil end
-	if stat == "fap" then return spec == "DRUID/feral" and "ap" or nil end
+	if stat == "fap" then return (spec == "DRUID/feral" or spec == "DRUID/bear") and "ap" or nil end
 	local base, how = stat:match("^(crit)([msr])$")
 	if not base then base, how = stat:match("^(hit)([msr])$") end
 	if not base then return stat end
@@ -152,6 +152,57 @@ local function Score(link, who, off)
 	local total = Worth(stats, who, Weights(who))
 	if partial then late = true else notes[key] = total end
 	return total
+end
+
+---------------------------------------------------------------- un objet fait pour ce rôle, ou pas
+-- Ce que « coûte » un point de chaque statistique sur un objet : 1 pour les caractéristiques et les scores, le reste à proportion.
+local COST = { ap = 0.5, rap = 0.5, fap = 0.5, sp = 0.86, sd = 0.86, heal = 0.45, mp5 = 2.5, block = 0.65, holy = 0.86, fire = 0.86, nature = 0.86, frost = 0.86, shadow = 0.86, arcane = 0.86 }
+local BASE = { arm = true, dps = true, odps = true, rdps = true } -- ce que tout objet de ce type a : ne dit rien du rôle
+local RATED = { crit = true, critm = true, crits = true, critr = true, hit = true, hitm = true, hits = true, hitr = true, haste = true, exp = true, def = true, dodge = true, parry = true, block = true, blockr = true }
+local MAIN = { "str", "agi", "int", "spi", "sp", "ap", "sta" }
+
+-- Un objet bien plus fort que le tien peut être fait pour un autre rôle : des bottes d'agilité pour un soigneur, par exemple.
+-- Renvoie alors, en %, ce qu'il vaut de moins que le même objet avec les bonnes statistiques ; nil s'il convient, ou si rien ne permet de le dire.
+local function Misfit(link, who)
+	local given = C_Item.GetItemStats(link)
+	if type(given) ~= "table" then return end
+	local stats, seen, weights = {}, {}, Weights(who)
+	local tank = SPECS[who.class][who.spec][3] == "TANK"
+	for name, amount in pairs(given) do
+		local stat = STATS[name]
+		amount = ns.Readable(amount)
+		if stat and amount and amount > 0 then
+			-- Une arme se juge d'abord à ses dégâts, pour qui frappe avec.
+			if stat == "dps" and math.max(weights.dps or 0, weights.rdps or 0) >= 1 then return end
+			stats[stat] = (stats[stat] or 0) + amount
+		end
+	end
+	for _, line in ipairs((ns.GearText(link))) do
+		if line[2] > 0 and not (line[3] or math.abs((stats[line[1]] or 0) - line[2]) < 0.5) then seen[line[1]] = (seen[line[1]] or 0) + line[2]
+		elseif line[2] > 0 and not stats[line[1]] then seen[line[1]] = line[2] end
+	end
+	for stat, amount in pairs(seen) do stats[stat] = (stats[stat] or 0) + amount end
+	local top = 0
+	for _, stat in ipairs(MAIN) do
+		if stat ~= "sta" or tank then top = math.max(top, (weights[stat] or 0) / (COST[stat] or 1)) end
+	end
+	if top <= 0 then return end
+	local budget, told, useful, worth = 0, 0, 0, 0
+	for stat, amount in pairs(stats) do
+		if not BASE[stat] then
+			local size, value = amount * (COST[stat] or 1), 0
+			for _, use in pairs({ Useful(stat, who) }) do value = math.max(value, amount * (weights[SCHOOLS[use] and "sd" or use] or 0)) end
+			if stat == "sp" then value = math.max(value, amount * (weights.sp or 0)) end -- dégâts et soins ensemble
+			budget, worth = budget + size, worth + value
+			-- L'Endurance sert à tout le monde : elle ne désigne un rôle que pour un tank. Un score compte dès qu'il sert.
+			if stat ~= "sta" or tank then
+				told = told + size
+				useful = useful + (RATED[stat] and (value > 0 and size or 0) or math.min(size, value / top))
+			end
+		end
+	end
+	if told <= 0 or told < budget / 3 or useful / told >= 0.1 then return end
+	return math.max(10, math.min(100, (1 - worth / (budget * top)) * 100))
 end
 
 ---------------------------------------------------------------- bonus d'ensemble
@@ -219,7 +270,7 @@ local function Compare(link, who)
 		local won, lost = Bonus(who, hold, link), Bonus(who, hold, main, other)
 		return { slot = 16, gain = new + won - a - b - lost, old = a + b + lost, set = won - lost, empty = main == nil and other == nil }
 	end
-	if both and slots[1] == 17 then return end -- main gauche contre arme à deux mains : pas comparable seule
+	if both and slots[1] == 17 then return nil, "hands" end -- main gauche contre arme à deux mains : pas comparable seule
 	local best
 	for _, slot in ipairs(slots) do
 		local off = slot == 17
@@ -237,17 +288,20 @@ end
 -- r.late : à redemander un peu plus tard, un effet manque encore.
 local function Judge(link, who)
 	late = nil
-	local r = Compare(link, who)
-	if not r then return end
+	local r, why = Compare(link, who)
+	if not r then return nil, why end
 	r.late = late
 	r.percent = r.old > 0 and r.gain / r.old * 100 or (r.gain > 0 and 100 or 0)
 	r.better = r.gain > 0 and (r.empty or r.percent >= GAIN)
+	-- Pas fait pour ce rôle : du moins, en rouge, même si l'objet porté est très faible. Ni flèche, ni proposition, ni équipement automatique.
+	local short = Misfit(link, who)
+	if short then r.unfit, r.better, r.percent = true, false, math.min(-short, r.percent) end
 	return r
 end
 
 -- « +12 % », « -8 % », « = » ou « vide » (rien à cet emplacement), en couleur.
 local function Label(r)
-	if r.empty and r.gain > 0 then return L["|cff5ad973emplacement vide|r"] end
+	if r.empty and r.gain > 0 and not r.unfit then return L["|cff5ad973emplacement vide|r"] end
 	if math.abs(r.percent) < 1 then return L["|cffb8b2a6pareil|r"] end
 	return (L["%s%+d %%|r"]):format(r.percent > 0 and "|cff5ad973" or "|cffff6a50", math.max(-100, math.min(999, r.percent)))
 end
@@ -312,8 +366,8 @@ end
 
 local function GuessSpec(unit, class)
 	local talent = Safe(function() return TalentSpec(Constants.TraitConsts.INSPECT_TRAIT_CONFIG_ID) end)
-	if talent then return talent end
 	local role = ns.Readable(UnitGroupRolesAssigned(unit))
+	if talent then return class == "DRUID" and talent == 2 and role == "TANK" and 4 or talent end
 	for i, spec in ipairs(SPECS[class]) do
 		if role and spec[3] == role then return i end
 	end
@@ -389,19 +443,102 @@ end
 function ns.GearSpec() return me.class and SPECS[me.class][me.spec][1] end
 
 ---------------------------------------------------------------- infobulle
+local ROLES = { TANK = L["tank"], HEALER = L["soin"], DAMAGER = L["dégâts"] }
+
+-- « Protection (tank) » : le nom de la spécialisation et ce qu'elle fait.
+local function RoleName(spec)
+	if spec[1]:find("(", 1, true) then return spec[1] end
+	return ("%s (%s)"):format(spec[1], ROLES[spec[3] or "DAMAGER"])
+end
+
+-- Ce que vaut tout l'équipement porté, pour chiffrer un emplacement vide.
+local function Total(who)
+	local total = 0
+	for slot = 1, 18 do total = total + (Score(who.gear[slot], who, slot == 17) or 0) end
+	return total
+end
+
+local function Verdict(r, who)
+	if r.unfit then return L["|cffff6a50pas pour ce rôle, |r"] .. Label(r) end
+	if r.old + r.gain <= 0 and r.old <= 0 then return L["|cffb8b2a6aucune stat utile|r"] end
+	if r.old > 0 or r.gain <= 0 then return Label(r) end
+	-- Rien à quoi se comparer (emplacement vide, ou objet porté sans valeur pour ce rôle) : le gain se rapporte à tout l'équipement.
+	local all = Total(who)
+	if all <= 0 then return Label(r) end
+	return (r.empty and L["|cff5ad973emplacement vide, +%.1f %% au total|r"] or L["|cff5ad973+%.1f %% au total|r"]):format(math.min(999, r.gain / all * 100))
+end
+
+-- Une ligne par rôle de la classe, le tien en premier.
+local function Compared(tooltip, link)
+	local mine, why = Judge(link, me)
+	if not mine then
+		if why == "hands" then tooltip:AddLine(L["Pas comparable seul : tu tiens une arme à deux mains"], 0.62, 0.60, 0.56) end
+		return
+	end
+	local need = select(5, C_Item.GetItemInfo(link)) or 0
+	tooltip:AddDoubleLine(L["Par rapport à ce que tu portes"], need > me.level and L["au niveau "] .. need or " ", C.gold[1], C.gold[2], C.gold[3], 1, 0.85, 0.30)
+	tooltip:AddDoubleLine(RoleName(SPECS[me.class][me.spec]) .. L[", ton rôle"], Verdict(mine, me), 1, 1, 1)
+	if ns.Opt(KEY, "roles") then
+		for i, spec in ipairs(SPECS[me.class]) do
+			if i ~= me.spec then
+				local who = setmetatable({ spec = i }, { __index = me })
+				local r = Judge(link, who)
+				if r then tooltip:AddDoubleLine(RoleName(spec), Verdict(r, who), 0.62, 0.60, 0.56) end
+			end
+		end
+	end
+	if math.abs(mine.set) >= 0.5 then tooltip:AddLine(mine.set > 0 and L["Compte un bonus d'ensemble en plus"] or L["Compte un bonus d'ensemble perdu"], 0.62, 0.60, 0.56) end
+end
+
+local function Wanted(tooltip)
+	return ns.Active(KEY) and ns.Opt(KEY, "tip") and me.class and (tooltip == GameTooltip or tooltip == ItemRefTooltip)
+end
+
 local function OnTooltip(tooltip)
-	if not ns.Active(KEY) or not ns.Opt(KEY, "tip") or tooltip ~= GameTooltip and tooltip ~= ItemRefTooltip or not me.class then return end
+	if not Wanted(tooltip) then return end
 	local _, link = TooltipUtil.GetDisplayedItem(tooltip)
 	link = ns.Readable(link)
 	if type(link) ~= "string" then return end
 	for slot = 1, 18 do if me.gear[slot] == link then return end end -- tu le portes déjà
-	local r = Judge(link, me)
-	if not r then return end
-	local need = select(5, C_Item.GetItemInfo(link)) or 0
-	local text = (r.empty and r.gain > 0 or math.abs(r.percent) < 1) and L["Pour toi : "] or r.percent > 0 and L["Mieux que le tien : "] or L["Moins bien que le tien : "]
-	tooltip:AddDoubleLine(text .. Label(r) .. (need > me.level and L["  |cffffd84d(au niveau "] .. need .. ")|r" or ""),
-		SPECS[me.class][me.spec][1], 0.93, 0.91, 0.86, 0.62, 0.60, 0.56)
-	if math.abs(r.set) >= 0.5 then tooltip:AddLine(r.set > 0 and L["Compte un bonus d'ensemble en plus"] or L["Compte un bonus d'ensemble perdu"], 0.62, 0.60, 0.56) end
+	Compared(tooltip, link)
+end
+
+-- Une recette (maître de métier, fenêtre des métiers, lien) est un sort pour le jeu, même si l'infobulle montre l'objet : on retrouve ce qu'elle fabrique.
+local makes -- sort -> objet
+local function Product(spell)
+	local info = Safe(C_TradeSkillUI.GetRecipeSchematic, spell, false)
+	local item = info and ns.Readable(info.outputItemID)
+	if item and item > 0 then return item end
+	-- Le jeu ne répond pas : nos propres données, chargées seulement devant un maître ou dans la fenêtre des métiers.
+	if not makes then
+		if not PixelHubUses then
+			if not (ClassTrainerFrame and ClassTrainerFrame:IsShown() or ProfessionsFrame and ProfessionsFrame:IsShown()) then return end
+			C_AddOns.LoadAddOn("PixelHub_Uses")
+		end
+		if not PixelHubUses then return end
+		makes = {}
+		for _, list in pairs(PixelHubUses.recipes) do
+			for id, made in list:gmatch("(%d+)/(%d+)/%d+/%d+/%d+/%d*/[%d%*%+]+") do makes[tonumber(id)] = tonumber(made) end
+		end
+	end
+	return makes[spell]
+end
+
+-- Chez un maître, en dernier recours : l'objet de la ligne survolée, si le jeu sait le donner.
+local function Taught(tooltip)
+	local row = ClassTrainerFrame and ClassTrainerFrame:IsShown() and GetTrainerServiceItemLink and tooltip:GetOwner()
+	if not row or not row.showingTooltip then return end
+	local link = Safe(GetTrainerServiceItemLink, row:GetID())
+	return link and tonumber(tostring(ns.Readable(link)):match("item:(%d+)"))
+end
+
+local function OnRecipe(tooltip, data)
+	if not Wanted(tooltip) then return end
+	local spell = data and ns.Readable(data.id)
+	local item = type(spell) == "number" and Product(spell) or Taught(tooltip)
+	if not item or item <= 0 or not SLOTS[Place(item) or ""] then return end
+	for slot = 1, 18 do if me.gear[slot] and Id(me.gear[slot]) == item then return end end
+	Compared(tooltip, "item:" .. item)
 end
 
 ---------------------------------------------------------------- sacs : flèches et meilleur objet
@@ -865,7 +1002,7 @@ local function Measure(link, slot, who)
 	if not a or not b then return end
 	local won, lost = Bonus(who, { [slot] = true }, link), Bonus(who, { [slot] = true }, old)
 	b = b + lost
-	r = { slot = slot, gain = a + won - b, old = b, empty = old == nil, late = late }
+	r = { slot = slot, gain = a + won - b, old = b, empty = old == nil, late = late, unfit = r.unfit }
 	r.percent = b > 0 and r.gain / b * 100 or (r.gain > 0 and 100 or 0)
 	return r
 end
@@ -875,7 +1012,7 @@ local function Tell(link, slot, who, try)
 	if not ns.Active(KEY) or not ns.Opt(KEY, "toast") then return end
 	local r = Measure(link, slot, who)
 	if r and r.late and try < 4 then return C_Timer.After(0.5, function() Tell(link, slot, who, try + 1) end) end
-	if not r or r.gain <= 0 then return end
+	if not r or r.gain <= 0 or r.unfit then return end
 	local olds, names = {}, {}
 	table.insert(olds, who.gear[slot])
 	if slot == 16 and Place(link) == "INVTYPE_2HWEAPON" then table.insert(olds, who.gear[17]) end
@@ -896,7 +1033,7 @@ ns.On("PLAYER_EQUIPMENT_CHANGED", function(slot)
 	local r = new and Measure(new, slot, who)
 	me.gear[slot] = new
 	if old then taken[old] = true end
-	if not r or r.gain <= 0 then return end
+	if not r or r.gain <= 0 or r.unfit then return end
 	if GetTime() - cheered > 1 then
 		cheered = GetTime()
 		ns.Play("gear", (select(3, C_Item.GetItemInfo(new))))
@@ -938,6 +1075,7 @@ ns.On("PLAYER_REGEN_DISABLED", function() if card then card:Hide() end end)
 
 ns.On("PLAYER_LOGIN", function()
 	TooltipDataProcessor.AddTooltipPostCall(Enum.TooltipDataType.Item, OnTooltip)
+	TooltipDataProcessor.AddTooltipPostCall(Enum.TooltipDataType.Spell, OnRecipe)
 	for _, frame in ipairs(BagFrames()) do hooksecurefunc(frame, "UpdateItems", Mark) end
 	-- Les modèles de page gardent leur propre référence à QuestInfo_ShowRewards : il faut suivre les deux fonctions.
 	for _, name in ipairs({ "QuestInfo_Display", "QuestInfo_ShowRewards" }) do
@@ -963,6 +1101,7 @@ ns.NewModule({
 	default = true,
 	options = {
 		{ key = "tip", name = L["Comparaison dans les infobulles"], default = true },
+		{ key = "roles", name = L["Dans l'infobulle, montrer aussi les autres rôles de ta classe"], default = true },
 		{ key = "arrow", name = L["Flèche verte sur les objets meilleurs, dans les sacs"], default = true },
 		{ key = "reward", name = L["Récompenses de quête : flèche sur le meilleur objet, pièce sur le mieux revendu"], default = true },
 		{ key = "toast", name = L["Annoncer à l'écran l'objet mis et son gain"], default = true },
@@ -993,8 +1132,9 @@ ns.NewModule({
 			label:SetText(L["Ta spécialisation : |cffffd15c"] .. SPECS[me.class][me.spec][1] .. "|r" .. (choice and L[" (choisie par toi)"] or me.auto and L[" (supposée : aucun talent)"] or L[" (d'après tes talents)"]))
 			for i, b in pairs(buttons) do b:SetAlpha((choice or 0) == i and 1 or 0.6) end
 		end
-		local w = (width - 24) / 4
-		for i = 0, 3 do
+		local count = #SPECS[me.class]
+		local w = (width - 8 * count) / (count + 1)
+		for i = 0, count do
 			local b = ns.Button(page, i == 0 and L["Automatique"] or SPECS[me.class][i][1], w, function()
 				Chosen()[MyKey()] = i > 0 and i or nil
 				ReadMe()

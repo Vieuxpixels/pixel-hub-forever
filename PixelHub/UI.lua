@@ -823,6 +823,10 @@ local PAINTINGS = {
 	upgrades = { "Expansion08\\Main\\LoadScreen_TazaveshTheVeiledMarket", 16 / 9, 0.16, 0.83, 0.15, 0.5, 0.8 },
 	-- pour les onglets et les décors
 	arena = { "LoadScreenOrgrimmarArena", 4 / 3, 0.285, 0.855, 0.2, 0.4, 1 },
+	warsong = { "Loadscreen_WarsongGulch_Update_wide", 16 / 9, 0.31, 0.845, 0, 0.5, 1 },
+	arathi = { "Loadingscreen_ArathiBasin_update_wide", 16 / 9, 0.31, 0.845, 1, 0.5, 1 },
+	alterac = { "LoadScreenPvpBattleground", 4 / 3, 0.215, 0.97, 0.5, 0.12, 0.72 },
+	darkspear = { "LoadScreenZulGurub", 4 / 3, 0.25, 0.79, 0.5, 0.5, 1 },
 	forge = { "LoadScreenBlackrockDepths", 4 / 3, 0.255, 0.78, 0.5, 0.5, 1 },
 	molten = { "LoadScreenMoltenCore", 4 / 3, 0.255, 0.78, 0.2, 0.6, 1 },
 	undermine = { "Expansion10\\Main\\Loadscreen_Zone_Undermine", 16 / 9, 0.16, 0.83, 0.55, 0.4, 1 },

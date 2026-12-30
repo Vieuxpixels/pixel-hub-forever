@@ -7,6 +7,13 @@ It also dresses up for your faction: red and leather for the Horde, blue and ste
 ![Horde side](hub)
 ![Alliance side](alliance)
 
+## New in 0.36.6
+
+- **Gear**: item tooltips show the gain or loss in percent for every role of your class, yours first, in red when the item isn't made for that role. It also works on a recipe that makes a piece of gear
+- **Gear**: druids now choose between Feral damage (cat) and Feral tank (bear)
+- **Report**: new PvP tab (`/ph pvp`) with your win rate for each battleground since your character was created, and from now on the list of your matches
+- **Report**: a cross removes a character you no longer play from "My heroes"
+
 ## New in 0.36.5
 
 - **Professions**: reagents you ask for from "Gear to craft" are now also bought from the vendor who sells them, once and only what you asked for. Hold Shift when opening the vendor to skip it
@@ -85,6 +92,13 @@ J'en avais assez d'empiler des addons qui ne se ressemblent pas. J'ai donc rempl
 Hôtel des ventes avec historique des prix, prochains objets à aller chercher, trajets qui suivent les routes (et prennent le bateau, le zeppelin ou le tram quand il le faut), balises dessinées au-dessus des plantes et des filons, album de récolte à compléter, tri des sacs avec la raison de chaque avis, chemin le moins cher pour monter un métier (et, dans la 0.36.2, les chances de progresser de chaque recette et l'équipement à se fabriquer), suites secrètes pas à pas, pêche à une touche, courrier, jets de butin, livres de bibliothèque, bilan de personnage, et un podium avec feux d'artifice à la fin des donjons (oui, c'est inutile, et c'est ce que je préfère).
 
 L'habillage suit votre faction, Horde ou Alliance. L'addon est entièrement en français sur un client français. Tapez **/ph** pour commencer.
+
+## Nouveautés de la 0.36.6
+
+- **Équipement** : l'infobulle d'un objet montre le gain ou la perte en % pour chaque rôle de ta classe, le tien en premier, en rouge quand l'objet n'est pas fait pour ce rôle. Cela marche aussi sur une recette qui fabrique un équipement
+- **Équipement** : le druide choisit maintenant entre Farouche (dégâts) et Farouche (tank)
+- **Bilan** : nouvel onglet JcJ (`/ph jcj`) avec ton taux de victoire par champ de bataille depuis la création du personnage et, à partir de maintenant, la liste de tes parties
+- **Bilan** : une croix retire de « Mes héros » un personnage que tu ne joues plus
 
 ## Nouveautés de la 0.36.5
 

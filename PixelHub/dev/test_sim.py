@@ -121,7 +121,7 @@ def data(d):
 lua.globals().LOADRES=lambda: data('PixelHub_Resources')
 lua.globals().LOADGEAR=lambda: data('PixelHub_Gear')
 lua.globals().LOADUSES=lambda: data('PixelHub_Uses')
-lua.execute('TooltipDataProcessor={AddTooltipPostCall=function(_,f) local o=TIPF TIPF=o and function(...) o(...) f(...) end or f end} Enum.TooltipDataType={Item=0} Enum.UIMapType={Zone=3} function HandleModifiedItemClick() end function OpenWorldMap(m) OPENED=m WorldMapFrame.shown=true end C_Item.GetItemIconByID=function() return 1 end C_Map.GetMapChildrenInfo=function() return {{name="Fossoyeuse",mapID=1420}} end')
+lua.execute('TooltipDataProcessor={AddTooltipPostCall=function(k,f) if k==1 then SPELLF=f return end local o=TIPF TIPF=o and function(...) o(...) f(...) end or f end} Enum.TooltipDataType={Item=0,Spell=1} Enum.UIMapType={Zone=3} function HandleModifiedItemClick() end function OpenWorldMap(m) OPENED=m WorldMapFrame.shown=true end C_Item.GetItemIconByID=function() return 1 end C_Map.GetMapChildrenInfo=function() return {{name="Fossoyeuse",mapID=1420}} end')
 lua.execute(r"""
 Enum.AuctionHouseNotification={AuctionSold=4,AuctionWon=2} Enum.AuctionHouseSortOrder={Price=0,Name=1} Enum.ItemCommodityStatus={Item=1,Commodity=2} Enum.AuctionHouseFilter={UsableOnly=2} Enum.AuctionStatus={Active=0,Sold=1}
 ITEM_QUALITY_COLORS={[1]={hex="|cffffffff"}} READY=true COPPER=true AHLOG={} OWN={} LOTSC={} LOTSI={} REP={} BROWSE={}
@@ -796,11 +796,11 @@ local c1=item(31,"INVTYPE_CHEST",4,2,1,{[CR]=14}) assert(math.abs(val(c1)-14*W("
 local TXT={} C_TooltipInfo.GetHyperlink=function(l) return {lines=TXT[l] or {}} end local c3=item(33,"INVTYPE_CHEST",4,2,1,{[A]=1}) TXT[c3]={{leftText="Titre 5%"},{leftText="|cff00ff00Equipé : Augmente de 2% vos chances de toucher.|r"},{leftText="Équipé : 5% de chances de coup critique pendant 10 sec."},{leftText="(2) Ensemble : +1% critique"},{leftText=secret}} assert(math.abs(val(c3)-(W("agi",7)+20*W("hit",7)))<.01,val(c3))
 local c4=item(34,"INVTYPE_CHEST",4,2,1,{[CR]=14}) TXT[c4]={{leftText="Equipé : Augmente vos chances d'infliger un coup critique de 1%."}} assert(math.abs(val(c4)-14*W("crit",7))<.01,"pas compté deux fois")
 at(10) assert(math.abs(val(c4)-14*W("crit",1))<.01) at(11) assert(math.abs(val(c4)-14*W("crit",2))<.01) at(59) assert(math.abs(val(c4)-14*W("crit",6))<.01) UnitLevel=lv C_TooltipInfo.GetHyperlink=tip fire("PLAYER_EQUIPMENT_CHANGED") flush()
-local names,n={str=1,agi=1,sta=1,int=1,spi=1,ap=1,rap=1,sp=1,sd=1,heal=1,mp5=1,arm=1,def=1,block=1,crit=1,hit=1,haste=1,exp=1,dodge=1,parry=1,blockr=1,dps=1,odps=1,rdps=1},0 for k,s in pairs(NS.GearWeights) do n=n+1 for stat,list in pairs(s) do assert(names[stat],stat) local c=0 for v in list:gmatch("%S+") do c=c+1 assert(tonumber(v) and tonumber(v)>=0) end assert(c==7,k..stat) end end assert(n==27,n) end
+local names,n={str=1,agi=1,sta=1,int=1,spi=1,ap=1,rap=1,sp=1,sd=1,heal=1,mp5=1,arm=1,def=1,block=1,crit=1,hit=1,haste=1,exp=1,dodge=1,parry=1,blockr=1,dps=1,odps=1,rdps=1},0 for k,s in pairs(NS.GearWeights) do n=n+1 for stat,list in pairs(s) do assert(names[stat],stat) local c=0 for v in list:gmatch("%S+") do c=c+1 assert(tonumber(v) and tonumber(v)>=0) end assert(c==7,k..stat) end end assert(n==28,n) end
 -- objet pas encore chargé
 local ghost=item(16,"INVTYPE_CHEST",4,2,1,nil) assert(my(ghost)==nil) IT[ghost].st={[A]=20} assert(my(ghost).better)
 -- infobulle
-local said GameTooltip.AddDoubleLine=function(_,a,b) said=a.."/"..b end TIPLINK=late TIPF(GameTooltip,{id=5}) assert(said:find("Mieux que le tien") and said:find("au niveau 30") and said:find("Maîtrise des bêtes"),said) said=nil TIPLINK=old TIPF(GameTooltip,{id=1}) assert(said==nil,"objet porté") TIPLINK=nil
+local said GameTooltip.AddDoubleLine=function(_,a,b) said=(said or "")..a.."/"..b.."\n" end TIPLINK=late TIPF(GameTooltip,{id=5}) assert(said:find("au niveau 30") and said:find("Maîtrise des bêtes (dégâts), ton rôle/|cff5ad973+",1,true) and said:find("Précision (dégâts)/",1,true) and said:find("Survie (dégâts)/",1,true),said) said=nil TIPLINK=old TIPF(GameTooltip,{id=1}) assert(said==nil,"objet porté") TIPLINK=nil
 -- sacs : flèches, proposition, « plus tard », équiper
 NS.SetEnabled(NS.byKey.sort,false) -- ses marques à lui fausseraient le compte
 SND={} BAGL={bad,late,ring3,good} local function btn(i) local b=new("Button") b.GetBagID=function() return 0 end b.GetID=function() return i end return b end CCB.btn={btn(1),btn(2),btn(3),btn(4)} CCB.shown=true
@@ -859,7 +859,25 @@ do local gt,NOW,wp,ss=GetTime,5000,WORN.player,_G.ITEM_MOD_AGILITY_SHORT GetTime
  NS.SetEnabled(NS.byKey.gear,false) wear(5,mk("INVTYPE_CHEST",4,2,{[A]=120})) assert(not K.shown) NS.SetEnabled(NS.byKey.gear,true)
  GetTime,WORN.player,ITEM_MOD_AGILITY_SHORT=gt,wp,ss fire("PLAYER_EQUIPMENT_CHANGED") flush() flush() end
 -- spécialisation : talents, puis choix
-assert(my(good).gain>0) SPENT={1,0,9} UnitClass=function(u) if u=="party1" then return "Guerrier","WARRIOR" end return "Druide","DRUID" end fire("TRAIT_CONFIG_UPDATED") flush() TIPLINK=ring3 TIPF(GameTooltip,{id=1}) assert(said:find("Restauration"),said) SPENT={0,8,1} fire("TRAIT_CONFIG_UPDATED") flush() TIPF(GameTooltip,{id=1}) assert(said:find("Farouche")) SPENT={0,0,0} UnitClass=function(u) if u=="party1" then return "Guerrier","WARRIOR" end return "Chasseur","HUNTER" end fire("TRAIT_CONFIG_UPDATED") flush()
+assert(my(good).gain>0) SPENT={1,0,9} UnitClass=function(u) if u=="party1" then return "Guerrier","WARRIOR" end return "Druide","DRUID" end fire("TRAIT_CONFIG_UPDATED") flush() TIPLINK=ring3 TIPF(GameTooltip,{id=1}) assert(said:find("Restauration (soin), ton rôle",1,true),said) said=nil SPENT={0,8,1} fire("TRAIT_CONFIG_UPDATED") flush() TIPF(GameTooltip,{id=1}) assert(said:find("Farouche (dégâts), ton rôle/",1,true) and said:find("Farouche (tank)/",1,true) and said:find("Équilibre (dégâts)/",1,true) and said:find("Restauration (soin)/",1,true),said)
+-- recette chez un maître : le sort mène à l'objet, par le jeu puis par nos données ; sort ordinaire, option coupée, emplacement vide
+do local ts=C_TradeSkillUI C_TradeSkillUI=ts or {} local gs,uses,tr=C_TradeSkillUI.GetRecipeSchematic,PixelHubUses,ClassTrainerFrame local n8=item(90,"INVTYPE_FEET",4,2,1,{[A]=4,ITEM_MOD_STAMINA_SHORT=4,RESISTANCE0_NAME=53}) local worn=item(91,"INVTYPE_FEET",4,2,1,{[ST]=2,RESISTANCE0_NAME=20}) IT["item:90"]=IT[n8] IT[90]=IT[n8]
+ local function hover(id) said=nil SPELLF(GameTooltip,{id=id}) return said end WORN.player[8]=nil fire("PLAYER_EQUIPMENT_CHANGED") flush()
+ C_TradeSkillUI.GetRecipeSchematic=function(i) return {outputItemID=i==777 and 90 or nil} end PixelHubUses=nil ClassTrainerFrame=nil assert(hover(777):find("emplacement vide, +",1,true),said) assert(hover(778)==nil)
+ WORN.player[8]=worn fire("PLAYER_EQUIPMENT_CHANGED") flush() assert(hover(777):find("Farouche (dégâts), ton rôle/|cff5ad973+",1,true) and not said:find("vide"),said) print("BOTTES",said) local cat,bear=said:match("Farouche %(dégâts%), ton rôle/|cff5ad973%+(%d+)"),said:match("Farouche %(tank%)/|cff5ad973%+(%d+)") assert(cat and bear and cat~=bear)
+
+ -- pas fait pour le rôle : du moins en rouge, jamais de vert, même face à un objet très faible ou un emplacement vide
+ for _,n in ipairs({"Équilibre (dégâts)","Restauration (soin)"}) do assert(said:find(n.."/|cffff6a50pas pour ce rôle, |r|cffff6a50-",1,true),n..said) end
+ do local function row(n) return said:match(n:gsub("[()]","%%%0").."[^/]*/([^\n]*)") or "" end local function put(id,st) local l=item(id,"INVTYPE_FEET",4,2,1,st) IT[id]=IT[l] IT["item:"..id]=IT[l] C_TradeSkillUI.GetRecipeSchematic=function() return {outputItemID=id} end hover(id) end
+  local I_="ITEM_MOD_INTELLECT_SHORT" put(92,{[I_]=8,ITEM_MOD_SPIRIT_SHORT=3}) print("INTEL",said) assert(row("Restauration (soin)"):find("+",1,true) and row("Équilibre (dégâts)"):find("+",1,true) and row("Farouche (dégâts)"):find("pas pour",1,true) and row("Farouche (tank)"):find("pas pour",1,true),said)
+  put(93,{ITEM_MOD_STAMINA_SHORT=6}) assert(not said:find("pas pour"),"endurance seule : neutre "..said) put(94,{[A]=1,ITEM_MOD_STAMINA_SHORT=9}) assert(not said:find("pas pour"),"presque tout en endurance "..said)
+  put(95,{ITEM_MOD_CRIT_RATING_SHORT=14}) assert(not row("Farouche (dégâts)"):find("pas pour"),said) put(96,{RESISTANCE0_NAME=80}) assert(not said:find("pas pour"),said)
+  WORN.player[8]=nil fire("PLAYER_EQUIPMENT_CHANGED") flush() put(92,{[I_]=8}) local r=NS.GearJudge("item:92") assert(row("Farouche (dégâts)"):find("|cffff6a50-",1,true),said) WORN.player[8]=worn fire("PLAYER_EQUIPMENT_CHANGED") flush()
+  C_TradeSkillUI.GetRecipeSchematic=function(i) return {outputItemID=i==777 and 90 or nil} end end
+ PixelHubDB.modules.gear.roles=false hover(777) assert(said:find("ton rôle") and not said:find("(tank)",1,true)) PixelHubDB.modules.gear.roles=true PixelHubDB.modules.gear.tip=false assert(hover(777)==nil) PixelHubDB.modules.gear.tip=true
+ C_TradeSkillUI.GetRecipeSchematic=function() error("sans réponse") end PixelHubUses={recipes={[165]="779/90/1/40/80/50/2318*24"}} assert(hover(779):find("ton rôle") and hover(780)==nil) WORN.player[8]="item:90" fire("PLAYER_EQUIPMENT_CHANGED") flush() assert(hover(779)==nil,"déjà portée")
+ WORN.player[8]=nil C_TradeSkillUI.GetRecipeSchematic,PixelHubUses,ClassTrainerFrame=gs,uses,tr C_TradeSkillUI=ts end
+do local n=0 for k in pairs(NS.GearWeights) do if k=="DRUID/bear" then n=1 end end assert(n==1) end SPENT={0,0,0} UnitClass=function(u) if u=="party1" then return "Guerrier","WARRIOR" end return "Chasseur","HUNTER" end fire("TRAIT_CONFIG_UPDATED") flush()
 -- son en mettant mieux, pas en mettant moins bien, en retirant, ni en rangeant la canne
 do local gt=GetTime local NOW=20000 GetTime=function() return NOW end local U="UI_ITEM_UPGRADE_UI_ITEM_UPGRADED" local function put(s,l) NOW=NOW+5 SND={} WORN.player[s]=l fire("PLAYER_EQUIPMENT_CHANGED",s,l==nil) local r=SND[U] flush() return r or false end
 assert(put(5,good)) assert(not put(5,old)) assert(not put(5,nil)) assert(put(5,old)) assert(put(11,ring3)) assert(not put(12,ring1),"5 -> 1") assert(put(12,ring2)) assert(not put(16,rod)) assert(not put(16,one)) assert(put(16,two)) assert(not put(16,one)) put(11,ring1)
@@ -950,9 +968,33 @@ DM[0][0][2]=SRC("Brak","WARRIOR",990) R.Pump() assert(#store.runs==1 and run.pla
 SlashCmdList.PIXELHUB("bilan") assert(PixelHubReportFrame.shown) for _,w in ipairs({"or","combats","donjons","héros"}) do SlashCmdList.PIXELHUB("bilan "..w) assert(PixelHubReportFrame.shown) end SlashCmdList.PIXELHUB("bilan or")
 local function hit(n) for _,f in ipairs(frames) do if f.ty=="Button" and f.sc.OnClick then for _,x in ipairs(frames) do if x.parent==f and x.text==n then return f.sc.OnClick(f,"LeftButton") end end end end error(n) end
 hit("30 jours") SlashCmdList.PIXELHUB("bilan combats") combat=true R.Changed() combat=false hit("Depuis la remise à zéro") SlashCmdList.PIXELHUB("bilan donjons") hit("Boss de fin") hit("Mes passages") SlashCmdList.PIXELHUB("bilan test") C_CVar.SetCVar("damageMeterEnabled","0") SlashCmdList.PIXELHUB("bilan combats") C_CVar.SetCVar("damageMeterEnabled","1") 
+-- champs de bataille : compteurs du jeu, puis parties notées une à une
+do local GI,CT=GetInstanceInfo,C_PvP local WIN,OVER,INFO,ASK=nil,false,nil,0 local function go(map) GetInstanceInfo=map and function() return "Goulet","pvp",1,"",10,0,false,map end or GI OVER=false INFO=nil WIN=nil fire("PLAYER_ENTERING_WORLD") end
+C_PvP=setmetatable({IsMatchComplete=function() return OVER end,GetActiveMatchWinner=function() return WIN end,GetActiveMatchDuration=function() return 0 end,GetScoreInfoByPlayerGuid=function(g) assert(g=="Player-1-A") return INFO end},{__index=CT}) GetBattlefieldArenaFaction=function() return 0 end RequestBattlefieldScoreData=function() ASK=ASK+1 end
+C_MajorFactions={GetMajorFactionProgressionInfo=function(id) assert(id==2800) return {renownLevel=3} end} PVP_RANK_7_0="Sergent"
+STAT[52]="10" STAT[105]="6" STAT[839]="12" STAT[840]="7" STAT[395]="4" R.Capture() assert(c.values.played489==10 and c.values.won489==6 and c.values.goal395==4 and c.rank==3)
+local M=store.matches or R.Store().matches assert(#M==0) local score={killingBlows=5,honorableKills=20,deaths=2,damageDone=9000,healingDone=100,honorGained=250,stats={{name="Drapeaux",pvpStatValue=2},{name="Autre",pvpStatValue=0}}}
+-- victoire : scores cachés au début, puis lisibles ; un rechargement ne compte pas deux fois
+go(489) assert(c.match and #M==0) fire("PLAYER_ENTERING_WORLD") assert(#M==0) OVER=true INFO=secret fire("PVP_MATCH_COMPLETE",0,700) assert(#M==0 and ASK==1) INFO=score flush() assert(#M==1 and M[1].result=="won" and M[1].time==700 and M[1].blows==5 and #M[1].goals==1 and M[1].honor==250) fire("PLAYER_ENTERING_WORLD") flush() assert(#M==1) go() flush() assert(#M==1 and not c.match)
+-- défaite, scores jamais lisibles
+go(529) OVER=true fire("PVP_MATCH_COMPLETE",1,600) for i=1,9 do flush() end assert(#M==2 and M[2].result=="lost" and not M[2].blows) go()
+-- sorti avant l'arrivée des scores : le résultat reste ; abandon ; nul ; arrivé après la fin ; résultat illisible
+go(489) OVER=true fire("PVP_MATCH_COMPLETE",0,500) go() assert(#M==3 and M[3].result=="won" and M[3].time==500) flush() assert(#M==3)
+go(30) go() assert(#M==4 and M[4].result=="left") go(30) OVER=true INFO=score fire("PVP_MATCH_COMPLETE",255,900) assert(#M==5 and M[5].result=="draw") go()
+GetInstanceInfo=function() return "Goulet","pvp",1,"",10,0,false,489 end OVER=true WIN=1 fire("PLAYER_ENTERING_WORLD") assert(#M==5 and not c.match) go() go(30) OVER=true WIN=nil fire("PVP_MATCH_COMPLETE",secret,900) for i=1,9 do flush() end go() assert(#M==5)
+local s=R.Sum(M) assert(s.won==2 and s.lost==1 and s.left==1 and s.draw==1 and s.total==5 and s.rate==2/3 and s.scored==2 and s.top.damage==9000 and s.streak==1 and s.best==1,s.streak)
+local function has(t) for _,f in ipairs(frames) do if f.text==t then return true end end return false end local function last(n) local r for _,f in ipairs(frames) do if f.ty=="Button" and f.sc.OnClick then for _,x in ipairs(frames) do if x.parent==f and x.text==n then r=f end end end end r.sc.OnClick(r,"LeftButton") end
+SlashCmdList.PIXELHUB("jcj") assert(PixelHubReportFrame.shown and has("60 %") and has("58 %")) hit("Mes parties") assert(has("67 %") and has("Quittée")) hit("Arathi") assert(has("0 %")) hit("Sombrelance") assert(has("Aucune partie avec ce filtre.")) hit("7 jours") hit("Tout") last("Voir un exemple") assert(has("Fermer l'exemple")) hit("Par champ de bataille") hit("Mes parties") hit("Fermer l'exemple") hit("Tous") hit("Tous mes personnages") hit("Ce personnage") hit("Par champ de bataille") assert(#M==5)
+C_PvP=CT GetInstanceInfo=GI end
 -- un autre joueur
 local ue=UnitExists UnitExists=function() return true end CMPS[107]="77" SlashCmdList.PIXELHUB("bilan cible") assert(ASKED=="target") fire("INSPECT_ACHIEVEMENT_READY","autre") assert(ASKED) fire("INSPECT_ACHIEVEMENT_READY","Player-1-B") assert(not ASKED and store.chars["Player-1-B"].values.kills==77 and not store.chars["Player-1-B"].own) hit("Revenir à moi") UnitExists=ue flush()
 SlashCmdList.PIXELHUB("bilan héros") hit("Joueurs regardés")
+-- retirer un personnage supprimé du jeu : deux clics, jamais celui qu'on joue
+hit("Mes personnages") store.chars["Player-1-Old"]={name="Ancien",class="MAGE",level=60,own=true,money=5,values={}} R.Changed()
+do local function row(g) for _,f in ipairs(frames) do if f.drop and f.guid==g and f.shown~=false then return f end end end
+local r=row("Player-1-Old") assert(r and r.drop.shown~=false) assert(row("Player-1-A").drop.shown==false)
+r.drop.sc.OnClick(r.drop,"LeftButton") assert(store.chars["Player-1-Old"]) flush() r.drop.sc.OnClick(r.drop,"LeftButton") assert(store.chars["Player-1-Old"],"la confirmation expire") r.drop.sc.OnClick(r.drop,"LeftButton") assert(not store.chars["Player-1-Old"])
+r=row("Player-1-A") r.sc.OnClick(r,"RightButton") r.sc.OnClick(r,"RightButton") assert(store.chars["Player-1-A"]==c) flush() end
 PixelHubReportFrame:Hide() PixelHubPodiumFrame:Hide() store.imported=nil ForeverIRSDB={characters={["Player-1-Z"]={snapshots={{name="Lok",classFile="HUNTER",level=13,own=true,at=5,values={kills={number=487}}}}},["Player-1-A"]={snapshots={{values={kills={number=1}}}}}}} R.Start() assert(store.chars["Player-1-Z"].values.kills==487 and c.values.kills==150) flush()
 time=TM GetTime=gt GetMoney=W end
 -- diagnostic

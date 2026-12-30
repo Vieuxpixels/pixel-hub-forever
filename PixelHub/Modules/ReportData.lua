@@ -40,6 +40,19 @@ R.BOSSES = { { 15028, "Mutanus" }, { 63570, "Edwin VanCleef" }, { 1092, L["Archi
 	{ 6145, L["Seigneur Wyrmthalak"] }, { 1096, L["Général Drakkisath"] }, { 15030, L["Sombre Maître Gandling"] }, { 1097, L["Baron Vaillefendre"] }, { 1098, "Onyxia" },
 	{ 63571, "Rath'mael" }, { 63572, "Shade of the Archmage" }, { 63589, "Lyn the Ignored" }, { 63573, "Durgen Dirgehammer" }, { 63574, "Nanaya" }, { 63590, "Cinder" },
 	{ 63592, "Bolt" }, { 63593, "Snowtalon" }, { 63575, "Blazeroar" }, { 63580, "The Wild King" }, { 63581, "Sonya Darkhallow" } }
+-- Champs de bataille : carte, nom, nom court, peinture (UI.lua), icône. Puis les numéros des compteurs du jeu et les objectifs propres au lieu.
+-- Numéros lus dans les données du client 1.60.1. « Jouées » et « gagnées » remontent à la création du personnage.
+R.BATTLES = {
+	{ map = 489, name = L["Goulet des Chanteguerres"], short = L["Goulet"], art = "warsong", icon = "Achievement_BG_winWSG",
+		played = 52, won = 105, kills = 1115, blows = 1497, deaths = 56, goals = { { 395, L["Drapeaux pris"] }, { 586, L["Drapeaux rendus"] } } },
+	{ map = 529, name = L["Bassin d'Arathi"], short = "Arathi", art = "arathi", icon = "Achievement_BG_winAB",
+		played = 55, won = 51, kills = 1114, blows = 1496, deaths = 59, goals = { { 64348, L["Bases attaquées"] }, { 64349, L["Bases défendues"] } } },
+	{ map = 30, name = L["Vallée d'Alterac"], short = "Alterac", art = "alterac", icon = "Achievement_BG_winAV",
+		played = 53, won = 49, kills = 1113, blows = 1495, deaths = 57, goals = { { 394, L["Tours prises"] }, { 393, L["Tours défendues"] } } },
+	{ map = 2997, name = L["Îles Sombrelance"], short = L["Sombrelance"], art = "darkspear", icon = "Achievement_Zone_Stranglethorn_01",
+		played = 64179, won = 64176, kills = 64180, blows = 64181, deaths = 64182, goals = { { 64352, L["Drapeaux pris"] }, { 64350, L["Bases attaquées"] }, { 64351, L["Bases défendues"] } } },
+}
+R.COUNTS = { "played", "won", "kills", "blows", "deaths" }
 
 R.byKey = {}
 local fields = {}
@@ -50,6 +63,10 @@ local function Field(f)
 end
 for _, s in ipairs(R.SECTIONS) do for i = 3, #s do Field(s[i]) end end
 for _, f in ipairs(OTHER) do Field(f) end
+for _, b in ipairs(R.BATTLES) do
+	for _, key in ipairs(R.COUNTS) do Field({ key .. b.map, b[key], b.name }) end
+	for _, goal in ipairs(b.goals) do Field({ "goal" .. goal[1], goal[1], goal[2] }) end
+end
 for _, b in ipairs(R.BOSSES) do Field({ "boss" .. b[1], b[1], b[2] }) end
 
 -- Le jeu répond par un texte : « 493 », « 1 234 », « 27 » suivi d'une icône de pièce, ou « -- » pour zéro.
@@ -86,7 +103,7 @@ end
 function R.Store()
 	local s = ns.db.report or {}
 	ns.db.report = s
-	s.chars, s.runs = s.chars or {}, s.runs or {}
+	s.chars, s.runs, s.matches = s.chars or {}, s.runs or {}, s.matches or {}
 	return s
 end
 
@@ -147,6 +164,9 @@ function R.Capture()
 	Sheet("player")
 	c.money = ns.Readable(GetMoney()) or c.money
 	if ReadInto(c.values, GetStatistic) == 0 then return end
+	-- Le rang JcJ de Forever est une faction de renom (numéro lu dans PVPRankFrame.lua du jeu).
+	local rank = C_MajorFactions and C_MajorFactions.GetMajorFactionProgressionInfo and ns.Readable(C_MajorFactions.GetMajorFactionProgressionInfo(2800))
+	c.rank = rank and ns.Readable(rank.renownLevel) or c.rank
 	c.at = time()
 	Mark(c)
 end
@@ -537,6 +557,114 @@ ns.On("LFG_COMPLETION_REWARD", function()
 		After(8)
 	end
 end)
+
+---------------------------------------------------------------- champs de bataille
+-- Une ligne par partie. Le jeu cache le tableau des scores aux addons pendant la partie : tout se lit à la fin.
+-- result : "won", "lost", "draw", ou "left" (sorti, ou déconnecté, avant la fin).
+local MATCHES = 1000
+local function Score(info, key) return ns.Readable(info[key]) end
+
+local function Keep(match)
+	local list = R.Store().matches
+	table.insert(list, match)
+	while #list > MATCHES do table.remove(list, 1) end
+	R.Changed()
+end
+
+-- La partie où l'on est, gardée dans les réglages : un /reload ne la perd pas.
+local function Match()
+	local name, kind, _, _, _, _, _, map = GetInstanceInfo()
+	name, kind, map = ns.Readable(name), ns.Readable(kind), ns.Readable(map)
+	if kind ~= "pvp" or not map then return end
+	local c, guid = R.Mine()
+	if not c then return end
+	local m = c.match
+	if not m or m.map ~= map or m.over and not C_PvP.IsMatchComplete() then
+		if C_PvP.IsMatchComplete() then return end -- arrivé après la fin : rien à compter
+		m = { owner = guid, map = map, place = name, at = time() }
+		c.match = m
+	end
+	return m, c, guid
+end
+
+local function Finish(winner, seconds, tries)
+	local m, c, guid = Match()
+	if not m or m.over then return end
+	local side = ns.Readable(GetBattlefieldArenaFaction())
+	winner = ns.Readable(winner) or ns.Readable(C_PvP.GetActiveMatchWinner())
+	-- Le résultat est mis de côté tout de suite : sortir avant l'arrivée des scores ne doit pas passer pour un abandon.
+	m.ended = true
+	if winner and side then m.result = winner == side and "won" or winner == (side + 1) % 2 and "lost" or "draw" end
+	seconds = ns.Readable(seconds) or ns.Readable(C_PvP.GetActiveMatchDuration())
+	m.time = m.time or seconds and seconds > 0 and seconds or time() - m.at
+	local info = ns.Readable(C_PvP.GetScoreInfoByPlayerGuid(guid))
+	local ready = info and Score(info, "killingBlows") and Score(info, "damageDone")
+	if (not ready or not m.result) and tries > 0 then
+		RequestBattlefieldScoreData()
+		C_Timer.After(1, function() Finish(winner, seconds, tries - 1) end)
+		return
+	end
+	m.over = true
+	if not m.result then return end -- sans résultat sûr, mieux vaut ne rien noter
+	local one = { owner = guid, map = m.map, place = m.place, at = m.at, time = m.time, result = m.result }
+	if ready then
+		one.blows, one.kills, one.deaths = Score(info, "killingBlows"), Score(info, "honorableKills"), Score(info, "deaths")
+		one.damage, one.heal, one.honor = Score(info, "damageDone"), Score(info, "healingDone"), Score(info, "honorGained")
+		for _, s in ipairs(ns.Readable(info.stats) or {}) do
+			local label, n = ns.Readable(s.name), ns.Readable(s.pvpStatValue)
+			if label and label ~= "" and n and n > 0 then
+				one.goals = one.goals or {}
+				table.insert(one.goals, { label, n })
+			end
+		end
+	end
+	Keep(one)
+	-- Les compteurs du jeu avancent un peu après la fin.
+	C_Timer.After(4, function() if ns.Active(KEY) then R.Capture(); R.Changed() end end)
+end
+
+ns.On("PVP_MATCH_COMPLETE", function(winner, seconds) if ns.Active(KEY) then Finish(winner, seconds, 6) end end)
+ns.On("PLAYER_ENTERING_WORLD", function()
+	if not ns.Active(KEY) then return end
+	if Match() then
+		if C_PvP.IsMatchComplete() then Finish(nil, nil, 6) end
+		return
+	end
+	local c = R.Mine()
+	local kind = ns.Readable((select(2, GetInstanceInfo())))
+	if not c or not c.match or kind == "pvp" then return end
+	local m = c.match
+	c.match = nil
+	if not m.over and (m.result or not m.ended) then Keep({ owner = m.owner, map = m.map, place = m.place, at = m.at, time = m.time or 0, result = m.result or "left" }) end
+end)
+
+-- Bilan d'une liste de parties, de la plus ancienne à la plus récente.
+function R.Sum(list)
+	local o = { won = 0, lost = 0, draw = 0, left = 0, scored = 0, timed = 0, time = 0, streak = 0, best = 0,
+		blows = 0, kills = 0, deaths = 0, damage = 0, heal = 0, honor = 0, top = {} }
+	for _, m in ipairs(list) do
+		o[m.result] = o[m.result] + 1
+		-- Série : positive en victoires, négative en défaites. Un match nul ou une partie quittée ne la change pas.
+		if m.result == "won" then
+			o.streak = o.streak > 0 and o.streak + 1 or 1
+			o.best = math.max(o.best, o.streak)
+		elseif m.result == "lost" then
+			o.streak = o.streak < 0 and o.streak - 1 or -1
+		end
+		if m.time > 0 then o.time, o.timed = o.time + m.time, o.timed + 1 end
+		if m.blows then
+			o.scored = o.scored + 1
+			for _, key in ipairs({ "blows", "kills", "deaths", "damage", "heal", "honor" }) do
+				local n = m[key] or 0
+				o[key] = o[key] + n
+				if n > (o.top[key] or 0) then o.top[key] = n end
+			end
+		end
+	end
+	o.total = #list
+	o.rate = o.won + o.lost > 0 and o.won / (o.won + o.lost) or nil
+	return o
+end
 
 ---------------------------------------------------------------- démarrage
 -- Reprend une fois les fiches déjà enregistrées par Forever IRS (toi et les joueurs regardés).

@@ -214,7 +214,7 @@ function Rows.buy()
 		if wear then
 			for _, e in ipairs(list) do
 				local r = e.mine
-				e.c[1] = not r and GREY .. "-|r" or r.empty and r.gain > 0 and GREEN .. L["vide|r"] or math.abs(r.percent) < 1 and "=" or (r.percent > 0 and GREEN or RED) .. (L["%+d %%|r"]):format(math.max(-100, math.min(999, r.percent)))
+				e.c[1] = not r and GREY .. "-|r" or r.empty and r.gain > 0 and not r.unfit and GREEN .. L["vide|r"] or math.abs(r.percent) < 1 and "=" or (r.percent > 0 and GREEN or RED) .. (L["%+d %%|r"]):format(math.max(-100, math.min(999, r.percent)))
 				if e.s[1] > 1 then e.sub = e.s[1] .. L[" en vente"] end
 				e.s[1] = r and r.gain or -math.huge
 			end

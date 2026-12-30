@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
-"""Fabrique Modules/GearWeights.lua : la médiane de quatre sources publiques sur Forever, pour 27 spécialisations et 7 paliers de niveau.
+"""Fabrique Modules/GearWeights.lua : la médiane de quatre sources publiques sur Forever, pour 27 spécialisations et l'ours et 7 paliers de niveau.
 Usage : python3 make_weights.py <clone de sam-dumont/wow-mcp> <clone de wowsims/forever>
   sim   data/level-weights.json (GPL-3.0) : WoWSims Forever au niveau 60, ramené à six tranches de niveau par les tables du jeu
   fdb   data/foreverdb-weights.json : poids de ForeverDB.net (GPL-3.0, « Data from ForeverDB.net (https://foreverdb.net) »)
   wow   ui/specs/*/presets.ts de WoWSims Forever (MIT)
+  ours  « DRUID/bear » (Farouche tank) : simulation de l'ours de WoWSims (feralbear/ep.ts) et ForeverDB (« feral », rôle Tank)
   book  wowhandbook.com/classes/<classe>/stat-priority, relevé à la main le 2026-12-23 (HANDBOOK plus bas)
 Un score vaut 1 point ; 1 % = 14 critique, 10 toucher, 10 hâte, 10 expertise, 12 esquive, 15 parade, 5 blocage (WoWSims Forever)."""
 import json, os, re, statistics, sys
@@ -129,6 +130,24 @@ for spec, s in sorted(sim.items()):
         for c in cols: c["rdps"] = max(c["rdps"], .3)   # arc, arme de jet : peu utile, mais jamais zéro
     for c in cols: c["odps"] = min(c["odps"] or c["dps"] * .3, c["dps"] * .5)
     rows[spec] = cols
+
+# L'ours : deux sources seulement, ramenées à 1 par point d'Endurance.
+def bear():
+    text = open(f"{WF}/ui/specs/druid/feralbear/ep.ts").read()
+    w = {STAT[k]: float(v) for k, v in re.findall(r"(?:Stat\.Stat|PseudoStat\.PseudoStat)(\w+)\]:\s*(-?[\d.]+)", text) if k in STAT}
+    ws = {k: v / w["sta"] for k, v in w.items()}
+    top, low = tidy(fdb["DRUID"]["feral"]["pve"]), tidy(fdb["DRUID"]["feral"]["lvl"])
+    def mix(book): # absent chez ForeverDB : la simulation seule
+        return {k: statistics.mean([x[k] for x in (ws, book) if k in x]) if k in ws or k in book else 0 for k in KEEP if k != "int"}
+    end, cols = mix(top), []
+    for n in range(6):
+        c = mix(low)
+        for k in ("crit", "hit", "haste", "exp"): c[k] = end[k] * DAMAGE[n] * (.7 if k == "hit" else 1)
+        cols.append(c)
+    for c in cols + [end]: c["int"] = 0; c["odps"] = 0
+    return cols + [end]
+rows["DRUID/bear"] = bear()
+rows = dict(sorted(rows.items()))
 
 def num(x): return ("%.2f" % x).rstrip("0").rstrip(".") if x < 10 else "%.1f" % x
 with open(OUT, "w", encoding="utf8") as o:

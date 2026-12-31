@@ -31,6 +31,15 @@ My game runs in French, so item, quest and place names show in French. On an Eng
 - **Group**: loot roll history and an end-of-dungeon podium
 - **Comfort**: info bar, minimap button drawer, windows you can move, mail, spell ranks, graphics presets, error log
 
+## New in 0.36.9
+
+- **Loot and skinning** — Fixed an empty health bar and duplicate name behind the loot beacon. Enemy nameplates must be enabled for corpse beacons.
+- **Artwork** — New illustrations with a gold wreath and seasonal decorations. In `/ph` → Beacons, choose one of four glow levels. The preview now shows changes in both brightness and halo size.
+- **Fishing** — Toggle fishing pools and floating debris separately from your bobber. Recognized pools show the fish species. The bobber appears when WoW provides an interaction target and a nameplate.
+- **Containers** — The chest setting now includes barrels.
+
+Restart the game after updating to load the new artwork.
+
 ## New in 0.36.8
 
 - **Talents** — Type `/ph talents` to try 28 PvE builds across all nine classes. Adjust the points and save one plan per class without spending any of your character’s talent points.
@@ -168,6 +177,15 @@ Les images plus haut montrent l'addon en anglais ; sur un client français, tout
 - **Nouveau dans la 0.36.2** : chances de progresser dans la fenêtre des métiers du jeu, équipement à te fabriquer, or par heure, meilleures heures de vente, prix partagés avec ta guilde (éteint par défaut), effets « Équipé : » et bonus d'ensemble comptés dans chaque comparaison
 - **Groupe** : historique des jets de butin et podium de fin de donjon
 - **Confort** : barre d'infos, tiroir pour les boutons de la minicarte, fenêtres déplaçables, courrier, rangs de sorts, réglages graphiques, journal d'erreurs
+
+## Nouveautés de la 0.36.9
+
+- **Butin et dépeçage** — Correction de la barre de vie vide et du nom en double derrière la balise de butin. Active les barres ennemies pour voir les balises sur les cadavres.
+- **Illustrations** — Nouveaux dessins avec couronne dorée et décors de fête. Dans `/ph` → Balises, choisis parmi quatre niveaux d’éclat. L’aperçu montre désormais les variations de luminosité et de largeur du halo.
+- **Pêche** — Une case pour les bancs de poissons et les débris flottants, une autre pour ton bouchon. Le dessin indique le type de poisson reconnu. La balise du bouchon apparaît quand WoW fournit une cible d’interaction et une barre d’infos.
+- **Contenants** — Le réglage des coffres inclut désormais les tonneaux.
+
+Relance le jeu après la mise à jour pour charger les nouveaux dessins.
 
 ## Nouveautés de la 0.36.8
 

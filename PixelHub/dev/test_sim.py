@@ -13,7 +13,7 @@ local M={} M.__index=function(f,k)
   return function() end end end
 function new(ty,name,parent) local f=setmetatable({ty=ty,name=name,parent=parent,sc={},shown=true,pts={}},M) frames[#frames+1]=f if name then _G[name]=f end return f end
 KNOWN={} function M:Cancel() end function M:RegisterEvent(e) self.ev=self.ev or {} self.ev[e]=true end M.RegisterUnitEvent=M.RegisterEvent function M:SetAttribute(k,v) self.at=self.at or {} self.at[k]=v end function M:SetTexCoord(l,r,t,b) assert(l>=0 and r<=1 and l<r and t<b and t>=0 and b<=1) end function M:SetSize(w) self.w=w end
-for w in ("SetHorizTile SetHyperlink SetVertTile SetVertexColor SetCreature SetFacing SetNumeric SetItemByID AddDoubleLine SetMultiLine SetScrollChild SetVerticalScroll HighlightText SetWordWrap SetTextInsets EnableKeyboard SetPropagateKeyboardInput SetAllPoints SetColorTexture SetWidth SetHeight SetTexture SetFont SetTextColor SetJustifyH SetShadowOffset SetShadowColor SetMovable SetClampedToScreen EnableMouse RegisterForDrag RegisterForClicks StartMoving StopMovingOrSizing SetUserPlaced SetToplevel Raise SetTextScale SetFromAlpha SetToAlpha SetDuration SetScaleFrom SetScaleTo IsPlaying SetLooping SetDegrees SetOffset SetSmoothing SetOrder SetStartDelay Play Stop SetAtlas SetAlpha SetDesaturated SetBlendMode SetHighlightTexture  SetHitRectInsets SetPortraitToAsset SetTitle SetVertexColor SetColorTexture SetScale SetUnit SetFacing SetAnimation SetHeight SetFixedFrameStrata SetFixedFrameLevel SetFrameLevel SetGradient SetRotation"):gmatch("%S+") do KNOWN[w]=true end
+for w in ("SetSnapToPixelGrid SetTexelSnappingBias SetHorizTile SetHyperlink SetVertTile SetVertexColor SetCreature SetFacing SetNumeric SetItemByID AddDoubleLine SetMultiLine SetScrollChild SetVerticalScroll HighlightText SetWordWrap SetTextInsets EnableKeyboard SetPropagateKeyboardInput SetAllPoints SetColorTexture SetWidth SetHeight SetTexture SetFont SetTextColor SetJustifyH SetShadowOffset SetShadowColor SetMovable SetClampedToScreen EnableMouse RegisterForDrag RegisterForClicks StartMoving StopMovingOrSizing SetUserPlaced SetToplevel Raise SetTextScale SetFromAlpha SetToAlpha SetDuration SetScaleFrom SetScaleTo IsPlaying SetLooping SetDegrees SetOffset SetSmoothing SetOrder SetStartDelay Play Stop SetAtlas SetAlpha SetDesaturated SetBlendMode SetHighlightTexture  SetHitRectInsets SetPortraitToAsset SetTitle SetVertexColor SetColorTexture SetScale SetUnit SetFacing SetAnimation SetHeight SetFixedFrameStrata SetFixedFrameLevel SetFrameLevel SetGradient SetRotation"):gmatch("%S+") do KNOWN[w]=true end
 bit=bit or {band=function(a,b) local r,m=0,1 while a>0 and b>0 do if a%2==1 and b%2==1 then r=r+m end a,b,m=math.floor(a/2),math.floor(b/2),m*2 end return r end} GetInventoryItemTexture=function() return 1 end
 for w in ("GetModelFileID SetEnabled SetBagItem GetOwner SetJustifyV SetClipsChildren ClearModel SetKeepModelOnHide SetCamDistanceScale SetClampRectInsets"):gmatch("%S+") do KNOWN[w]=true end UnitIsVisible=function() return true end
 function M:SetScript(k,f) self.sc[k]=f end function M:GetScript(k) return self.sc[k] end
@@ -328,6 +328,24 @@ NS.SetEnabled(NS.byKey.beacons,false) NS.SetEnabled(NS.byKey.beacons,true) asser
 local B local CF=CreateFrame CreateFrame=function(...) local f=CF(...) if not B and select(3,...)==plate then B=f end return f end
 local function at(g,n) guid,name=g,n fire("PLAYER_SOFT_INTERACT_CHANGED") return B and B.shown and B or nil end
 local b=at(G(1731),"Filon de cuivre") assert(b and b.name.text=="Filon de cuivre" and cv.SoftTargetNameplateInteract=="1" and b.note.text=="") CreateFrame=CF
+do
+ local channel=UnitChannelInfo
+ local opts=NS.db.modules.beacons
+ UnitChannelInfo=function() return C_Spell.GetSpellName(7620) end
+ assert(at(G(35591),"Bouchon de pêche"))
+ opts.bobber=false assert(not at(G(35591),"Bouchon de pêche"))
+ opts.bobber=true UnitChannelInfo=function() return nil end
+ assert(not at(G(35591),"Bouchon de pêche"))
+ UnitChannelInfo=channel
+ assert(at(G(999999),"Tonneau"))
+ local prof,info=GetProfessions,GetProfessionInfo
+ GetProfessions=function() return 1,2,nil,nil,3,4 end
+ GetProfessionInfo=function(i) if i==4 then return "Fishing",1,100,300,0,0,356,0 end return info(i) end
+ fire("SKILL_LINES_CHANGED")
+ for _,id in ipairs({180712,180184,180582,180658,180657,180656,180661,180655}) do assert(at(G(id),"Banc")) end
+ opts.pools=false assert(not at(G(180712),"Banc")) opts.pools=true
+ GetProfessions,GetProfessionInfo=prof,info fire("SKILL_LINES_CHANGED")
+end
 assert(not at(G(1735),"Gisement de fer") and cv.SoftTargetNameplateInteract=="0") NS.db.modules.beacons.unable=false b=at(G(1735),"Gisement de fer") assert(b and b.note.text:find("125") and b.note.text:find("60")) NS.db.modules.beacons.unable=true
 assert(not at(G(999999),"Chaise en bois")) assert(at(G(999999),"Coffre")) assert(at(G(999999),"Mailbox")) quest=true assert(at(G(999999),"Levier")) quest=false assert(at("Creature-0-1-2-3-77-00","Loup")==nil) -- compétence 100 : une bête de niveau 24 en demande 120
 UnitLevel=function() return 19 end assert(at("Creature-0-1-2-3-77-00","Loup").note.text=="") loot=true assert(not at("Creature-0-1-2-3-77-00","Loup")) NS.db.modules.beacons.loot=true assert(at("Creature-0-1-2-3-77-00","Loup")) NS.db.modules.beacons.loot=false
@@ -336,10 +354,28 @@ do plate.UnitFrame=false assert(at(G(1731),"Filon de cuivre")) fire("NAME_PLATE_
 local pw,mv,gt,best,mi=NS.PlayerWorld,NS.MiniView,GetTime,C_Map.GetBestMapForUnit,C_Map.GetMapInfo local now,asked,drawn,X=90000,0,0,500 GetTime=function() return now end NS.PlayerWorld=function() asked=asked+1 return 0,X,500 end NS.MiniView=function(...) drawn=drawn+1 return mv(...) end NS.db.nodes={[4242]={{1731,"Cuivre",0.5,0.5}}} C_Map.GetBestMapForUnit=function() return 4242 end C_Map.GetMapInfo=function() return {mapType=3,name="Z"} end NS.RefreshBeacons()
 local dr for _,f in ipairs(frames) do if f.sc.OnUpdate then local i=1 while true do local k,v=debug.getupvalue(f.sc.OnUpdate,i) if not k then break end if k=="DrawSmall" then for j=1,20 do local a=debug.getupvalue(v,j) if a=="lastRadius" then dr=f end end end i=i+1 end end end local function tick(n) for i=1,n do now=now+0.04 dr.sc.OnUpdate(dr,0.06) end end
 tick(1) assert(drawn==1,drawn) tick(20) assert(drawn==1,"immobile : rien n'est redessiné") X=510 tick(1) assert(drawn==2) fire("SKILL_LINES_CHANGED") now=now-0.001 tick(1) assert(drawn==2,"métiers inchangés")
+do
+ local frame=plate.UnitFrame
+ local alpha=0.8
+ frame.GetAlpha=function() return alpha end
+ frame.SetAlpha=function(_,value) alpha=value end
+ assert(at(G(1731),"Filon de cuivre") and alpha==0)
+ alpha=1
+ tick(1)
+ assert(alpha==0,"barre redevenue visible")
+ at(nil,"")
+ assert(alpha==1,"opacité de la barre non restaurée")
+end
 NS.db.nodes={} NS.RefreshBeacons() now=now+1 tick(1) asked=0 tick(20) assert(asked==0,"rien autour : position jamais demandée") NS.db.nodes=nil NS.PlayerWorld,NS.MiniView,GetTime,C_Map.GetBestMapForUnit,C_Map.GetMapInfo=pw,mv,gt,best,mi NS.RefreshBeacons()
 local fc=NS.db.fishing.cvars NS.db.fishing.cvars={SoftTargetInteract="3"} cv.SoftTargetInteract="3" NS.SetEnabled(NS.byKey.beacons,false) assert(NS.db.fishing.cvars.SoftTargetInteract=="1") cv.SoftTargetInteract="3" NS.SetEnabled(NS.byKey.beacons,true) assert(NS.db.modules.beacons.kept.SoftTargetInteract=="1" and NS.db.fishing.cvars.SoftTargetInteract=="3") NS.db.fishing.cvars=fc end
-RACE="Scourge" local d,t,y=NS.BeaconTheme() assert(d[1]=="deco_undead" and t=="bone" and y=="abyss") RACE="Inconnue" assert(NS.BeaconTheme()[1]=="thorns") DAY="1223" assert(NS.BeaconTheme()[1]=="deco_xmas") DAY="0101" assert(NS.BeaconTheme()[1]=="deco_xmas") DAY="0103" assert(NS.BeaconTheme()[1]=="thorns") O.fest="never" DAY="1223" assert(NS.BeaconTheme()[1]=="thorns") O.tip="beam" O.style="ink" d,t,y=NS.BeaconTheme() assert(t=="beam" and y=="ink")
-for _,k in ipairs({"Human","Dwarf","NightElf","Gnome","Orc","Scourge","Tauren","Troll","runes","medal","none","thorns"}) do O.look=k O.tip,O.style=nil,nil NS.byKey.beacons.Changed() end for _,k in ipairs({"xmas","hallow","dead","brew","fire","noble","love","lunar"}) do O.fest=k NS.byKey.beacons.Changed() end O.look,O.fest=nil,nil UnitRace,date=or_,od at(nil,"") assert(not B.shown) NS.SetEnabled(NS.byKey.beacons,false) assert(cv.SoftTargetInteract=="1" and cv.SoftTargetNameplateInteract=="0" and NS.db.modules.beacons.kept==nil) cv.SoftTargetInteract="3" NS.SetEnabled(NS.byKey.beacons,true) NS.SetEnabled(NS.byKey.beacons,false) assert(cv.SoftTargetInteract=="d")
+local O=NS.db.modules.beacons local od=date date=function() return DAY end
+DAY="0715" local d,t,y=NS.BeaconTheme() assert(d[1]=="deco_signature" and t=="crystal" and y=="paint")
+O.look="Scourge" O.tip="beam" O.style="ink" d,t,y=NS.BeaconTheme() assert(d[1]=="deco_signature" and t=="crystal" and y=="paint")
+DAY="1223" d,t,y=NS.BeaconTheme() assert(d[1]=="deco_xmas" and t=="xmas" and y=="paint")
+DAY="0101" assert(NS.BeaconTheme()[1]=="deco_xmas") DAY="0103" assert(NS.BeaconTheme()[1]=="deco_signature")
+O.fest="never" DAY="1223" assert(NS.BeaconTheme()[1]=="deco_signature")
+for _,k in ipairs({"xmas","hallow","dead","brew","fire","noble","love","lunar"}) do O.fest=k NS.byKey.beacons.Changed() end
+O.look,O.fest,O.tip,O.style=nil,nil,nil,nil date=od at(nil,"") assert(not B.shown) NS.SetEnabled(NS.byKey.beacons,false) assert(cv.SoftTargetInteract=="1" and cv.SoftTargetNameplateInteract=="0" and NS.db.modules.beacons.kept==nil) cv.SoftTargetInteract="3" NS.SetEnabled(NS.byKey.beacons,true) NS.SetEnabled(NS.byKey.beacons,false) assert(cv.SoftTargetInteract=="d")
 C_CVar=oc UnitGUID,UnitName,UnitIsDead,UnitLevel,GetProfessions,GetProfessionInfo,CanLootUnit,C_TooltipInfo.GetUnit,C_NamePlate,C_QuestLog.UnitIsRelatedToActiveQuest=ug,un,ud,ul,gp,gi,cl,gu,np,rel NS.SetEnabled(NS.byKey.beacons,true) end
 -- album
 do local A=NS.db.album or {} NS.db.album=nil local T0=1800000000 local ot,om,oi=time,C_Map.GetBestMapForUnit,C_Item.GetItemInfoInstant time=function() return T0 end C_Map.GetBestMapForUnit=function() return 1429 end
@@ -484,7 +520,7 @@ D.session=D.session+1 P.Refresh() assert(not r[1].shown) P.scope.sc.OnClick(P.sc
 do NS.ShowModule("vendor") local T={} for _,f in ipairs(frames) do if rawget(f,"switch") and rawget(f,"status") then T[#T+1]=f end end assert(#T==24,#T)
 local function tab(n) for _,f in ipairs(frames) do if rawget(f,"count") and rawget(f,"glow") and f.name.text==n then f.sc.OnClick(f) return f end end error(n) end local function names() local r={} for _,t in ipairs(T) do if t.shown and t.module then r[#r+1]=t.module.key end end return table.concat(r,",") end
 assert(tab("Tous les modules").count.text==#NS.modules) assert(#NS.modules==28) assert(tab("Affichage").count.text==4 and names()=="infobar,minimap,windows,graphics",names().."/"..tostring(tab("Affichage").count.text))
-local box for _,f in ipairs(frames) do if rawget(f,"search") then box=f.search end end box:SetText("PÊCHÉ") box.sc.OnTextChanged(box) assert(names()=="fishing,album",names()) box:SetText("zzz") box.sc.OnTextChanged(box) assert(names()=="") box:SetText("") box.sc.OnTextChanged(box)
+local box for _,f in ipairs(frames) do if rawget(f,"search") then box=f.search end end box:SetText("PÊCHÉ") box.sc.OnTextChanged(box) assert(names()=="fishing,beacons,album",names()) box:SetText("zzz") box.sc.OnTextChanged(box) assert(names()=="") box:SetText("") box.sc.OnTextChanged(box)
 local t=T[1] t.switch.sc.OnClick(t.switch) assert(not NS.Active("infobar") and t.status.text=="Coupé") t.switch.sc.OnClick(t.switch) assert(NS.Active("infobar") and t.status.text=="Actif") t.sc.OnClick(t) assert(names()=="infobar,minimap,windows,graphics") 
 for i=1,6 do NS.NewModule({key="x"..i,name="X"..i,desc="",icon="a",group="Neuf"}) PixelHubDB.modules["x"..i]={} end tab("Tous les modules") local G=t.parent G.sc.OnMouseWheel(G,-1) assert(T[1].module.key==NS.modules[7].key) G.sc.OnMouseWheel(G,-50) assert(T[1].module==NS.modules[13]) G.sc.OnMouseWheel(G,50) assert(T[1].module==NS.modules[1]) for i=1,6 do NS.modules[#NS.modules]=nil NS.byKey["x"..i]=nil end
 SlashCmdList.PIXELHUB("about") do local seen={} for _,f in ipairs(frames) do if type(f.text)=="string" then seen[f.text]=true end end assert(seen["Créé par Vieuxpixels"] and seen[NS.Date("2026-12-22")] and seen["Polestar  -  Fitz"]) assert(NS.Date("2026-12-22")==(NS.french and "22/12/2026" or "2026-12-22")) end tab("À propos") tab("Tous les modules") tab("Apparence") do local R=0 ReloadUI=function() R=R+1 end local function lang(t) for _,f in ipairs(frames) do if f.text==t and f.parent and rawget(f.parent,"Label") then f.parent.sc.OnClick(f.parent) end end end lang("English") assert(R==1 and PixelHubDB.language=="en") lang("English") assert(R==1) lang("Français") assert(R==2 and PixelHubDB.language=="fr") PixelHubDB.language=nil end NS.SetTheme("gold") local fs=NS.Text(UIParent,12) fs:SetText("|cffffd15cA|r") assert(fs.text=="|cffffd15bA|r" or fs.text:find("^|cffffd1")) NS.SetTheme("orange") assert(PixelHubDB.theme=="orange" and NS.C.gold[2]==.56 and fs.text=="|cffff8e28A|r",fs.text) NS.SetTheme("class") assert(NS.C.gold[1]==.6) NS.SetTheme("faction") assert(NS.C.gold[2]==.47) local uf=UnitFactionGroup UnitFactionGroup=function() return "Alliance" end NS.SetTheme("faction") assert(NS.C.gold[3]==1) UnitFactionGroup=uf assert(NS.Camp()=="Horde" and not NS.Alliance()) SlashCmdList.PIXELHUB("look alliance") assert(PixelHubDB.look=="Alliance") PixelHubDB.look=nil NS.SetTheme("gold") assert(NS.C.gold[2]==.82) tab("Tous les modules") end

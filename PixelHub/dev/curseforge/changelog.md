@@ -1,12 +1,17 @@
-## 0.36.8 — English
+## 0.36.9 — English
 
-- **Talents** — Type `/ph talents` to try 28 PvE builds across all nine classes. Adjust the points and save one plan per class without spending any of your character’s talent points.
-- **Professions** — Open **Recipes to learn** and check **In this zone**. See which recipes you still need from each local trainer or vendor, then select a recipe for directions.
-- **Secrets** — Right-click to cycle through locations in Duskwood, Feralas and Hyjal. In Blackrock Depths, the guide walks you through the jumps from the bridge.
+- **Loot and skinning** — Fixed an empty health bar and duplicate name behind the loot beacon. Enemy nameplates must be enabled for corpse beacons.
+- **Artwork** — New illustrations with a gold wreath and seasonal decorations. In `/ph` → Beacons, choose one of four glow levels. The preview now shows changes in both brightness and halo size.
+- **Fishing** — Toggle fishing pools and floating debris separately from your bobber. Recognized pools show the fish species. The bobber appears when WoW provides an interaction target and a nameplate.
+- **Containers** — The chest setting now includes barrels.
 
-## 0.36.8 — Français
+Restart the game after updating to load the new artwork.
 
-- **Talents** — Tape `/ph talents` pour essayer 28 modèles JcE répartis sur les neuf classes. Ajuste tes points et enregistre un essai par classe sans dépenser les points de ton personnage.
-- **Métiers** — Dans **Recettes à apprendre**, coche **Dans cette zone**. Tu vois les recettes qui te manquent chez chaque maître ou marchand du coin. Sélectionne une recette pour lancer le guidage.
-- **Secrets** — Un clic droit fait défiler les lieux au bois de la Pénombre, à Féralas et à Hyjal. Dans les Profondeurs de Rochenoire, le guide détaille les sauts depuis le pont.
+## 0.36.9 — Français
 
+- **Butin et dépeçage** — Correction de la barre de vie vide et du nom en double derrière la balise de butin. Active les barres ennemies pour voir les balises sur les cadavres.
+- **Illustrations** — Nouveaux dessins avec couronne dorée et décors de fête. Dans `/ph` → Balises, choisis parmi quatre niveaux d’éclat. L’aperçu montre désormais les variations de luminosité et de largeur du halo.
+- **Pêche** — Une case pour les bancs de poissons et les débris flottants, une autre pour ton bouchon. Le dessin indique le type de poisson reconnu. La balise du bouchon apparaît quand WoW fournit une cible d’interaction et une barre d’infos.
+- **Contenants** — Le réglage des coffres inclut désormais les tonneaux.
+
+Relance le jeu après la mise à jour pour charger les nouveaux dessins.

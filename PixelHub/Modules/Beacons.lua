@@ -31,7 +31,7 @@ local FESTS = {
 }
 local TIP = 0.66 -- hauteur de la pointe, en part de la taille du dessin
 local SIZES = { { 64, L["Petite"] }, { 84, L["Moyenne"] }, { 108, L["Grande"] } }
-local GLOWS = { { 0.55, L["Discret"] }, { 1, L["Normal"] }, { 1.6, L["Intense"] } }
+local GLOWS = { { 0, L["Éteint"] }, { 0.55, L["Discret"] }, { 1, L["Normal"] }, { 1.6, L["Intense"] } }
 local HEIGHTS = { { -25, L["Basse"] }, { 10, L["Moyenne"] }, { 50, L["Haute"] } }
 local RED, ORANGE, YELLOW, GREEN, GREY = { 1, 0.27, 0.20 }, { 1, 0.55, 0.18 }, { 1, 0.88, 0.25 }, { 0.35, 0.95, 0.40 }, { 0.72, 0.72, 0.72 }
 local GOLD, BLUE = { 1, 0.78, 0.30 }, { 0.45, 0.75, 1 }
@@ -94,7 +94,7 @@ local function Wanted(genre, skill)
 	if genre == "q" then return ns.Opt(KEY, "quest") and BLUE end
 	if genre == "b" then return ns.Opt(KEY, "mail") and BLUE end
 	if genre == "l" then return ns.Opt(KEY, "loot") and GOLD end
-	if genre == "f" then return skills[LINES.f] and BLUE end
+	if genre == "f" then return ns.Opt(KEY, "pools") and skills[LINES.f] and BLUE end
 	if genre == "o" then return ns.Opt(KEY, "other") and GREY end
 	if not skill then return GOLD end
 	local color, able = Difficulty(genre, skill)
@@ -105,6 +105,7 @@ end
 local CHESTS = { { "cantine", "lockbox" }, { "footlocker", "lockbox" }, { "strongbox", "lockbox" }, { "coffre", "chest" }, { "chest", "chest" }, { "malle", "chest" }, { "caisse", "crate" }, { "crate", "crate" } }
 local function ByName(name)
 	local low = name:lower()
+	if low:find("tonneau", 1, true) or low:find("barrel", 1, true) then return "c", "barrel" end
 	for _, c in ipairs(CHESTS) do
 		if low:find(c[1], 1, true) then return "c", c[2] end
 	end
@@ -150,13 +151,27 @@ local function Corpse(guid)
 	return found.color and found
 end
 
+-- Le jeu sélectionne le flotteur interactif pendant la canalisation du joueur.
+local function Bobber(id, name)
+    local low = name:lower()
+    return id == 35591 or low == "bouchon de pêche" or low == "flotteur de pêche"
+        or low == "fishing bobber" or low == "fishing float"
+end
+
 local function Look()
 	local guid = ns.Readable(UnitGUID("softinteract"))
 	if guid and guid:find("^Creature") then return Corpse(guid) end
 	local id = guid and tonumber(guid:match("^GameObject%-%d+%-%d+%-%d+%-%d+%-(%d+)"))
 	if not id then return end
 	local found = { guid = guid, id = id, name = ns.Readable((UnitName("softinteract"))) or "" }
-	local row = Known(id)
+	if Bobber(id, found.name) then
+        if not ns.Opt(KEY, "bobber") or not UnitChannelInfo then return end
+        local channel = ns.Readable((UnitChannelInfo("player")))
+        if not channel or channel ~= C_Spell.GetSpellName(7620) then return end
+        found.genre, found.art, found.color = "float", "bobber", BLUE
+        return found
+    end
+    local row = Known(id)
 	if row then
 		found.genre, found.art, found.skill = row[1], row[2], row[3]
 	else
@@ -197,8 +212,11 @@ local function NewBeacon(parent)
 	local b = CreateFrame("Frame", nil, parent)
 	local body = CreateFrame("Frame", nil, b)
 	body:SetAllPoints()
+	b.body = body
 	local function Layer(level, sub, image, light)
 		local t = body:CreateTexture(nil, level, nil, sub)
+        t:SetSnapToPixelGrid(false)
+        t:SetTexelSnappingBias(0)
 		if image then t:SetTexture(IMG .. image) end
 		if light then t:SetBlendMode("ADD") end
 		return t
@@ -215,16 +233,20 @@ local function NewBeacon(parent)
 	b.note:SetFont(STANDARD_TEXT_FONT, 11, "OUTLINE")
 	b.note:SetPoint("TOP", body, "BOTTOM", 0, -2)
 	b.loops = {
+		Loop(body, "REPEAT", function(group)
+			-- Deux trajets successifs pour éviter le retournement du mode BOUNCE.
+			for order, offset in ipairs({ 6, -6 }) do
+				local motion = group:CreateAnimation("Translation")
+				motion:SetOrder(order)
+				motion:SetOffset(0, offset)
+				motion:SetDuration(2.8)
+				motion:SetSmoothing("IN_OUT")
+			end
+		end),
 		Loop(b.halo, "REPEAT", function(group)
 			local turn = group:CreateAnimation("Rotation")
 			turn:SetDegrees(-360)
 			turn:SetDuration(40)
-		end),
-		Loop(body, "BOUNCE", function(group)
-			local float = group:CreateAnimation("Translation")
-			float:SetOffset(0, 6)
-			float:SetDuration(1.3)
-			float:SetSmoothing("IN_OUT")
 		end),
 	}
 	table.insert(b.loops, Loop(b.bloom, "BOUNCE", function(group) Fade(group, 0.35, 1, 1.1) end))
@@ -257,10 +279,6 @@ local function NewBeacon(parent)
 		end))
 	end
 	b.enter = b:CreateAnimationGroup()
-	local grow = b.enter:CreateAnimation("Scale")
-	grow:SetScaleFrom(0.4, 0.4)
-	grow:SetScaleTo(1, 1)
-	grow:SetDuration(0.22)
 	Fade(b.enter, 0, 1, 0.22)
 	return b
 end
@@ -275,15 +293,21 @@ local function Festival()
 	end
 end
 
--- Le décor du moment, sa pointe et son rendu.
+-- Couronne dorée fixe ; les fêtes gardent leur décor et leur pointe.
+local SIGNATURE = { "deco_signature", "crystal", "paint", signature = true }
 local function Theme()
-	local look = Festival() or ns.Opt(KEY, "look") or "auto"
-	if look == "auto" then look = select(2, UnitRace("player")) end
-	local deco = DECOS[look] or DECOS.thorns
-	local tip, style = ns.Opt(KEY, "tip") or "auto", ns.Opt(KEY, "style") or "auto"
-	return deco, tip == "auto" and deco[2] or tip, style == "auto" and deco[3] or style
+    local fest = Festival()
+    return fest and DECOS[fest] or SIGNATURE, fest and DECOS[fest][2] or "crystal", "paint"
 end
 ns.BeaconTheme = Theme
+
+-- Diamètre et opacité du halo, de la lueur pulsée et de la lueur fixe.
+local LIGHTS = {
+	[0] = { width = 1, halo = 0, pulse = 0, aura = 0 },
+	[0.55] = { width = 0.78, halo = 0.18, pulse = 0.10, aura = 0.12 },
+	[1] = { width = 1, halo = 0.70, pulse = 0.42, aura = 0.38 },
+	[1.6] = { width = 1.28, halo = 1, pulse = 0.95, aura = 0.85 },
+}
 
 local function Dress(b, what, size)
 	local r, g, bl = unpack(what.color)
@@ -295,18 +319,25 @@ local function Dress(b, what, size)
 	local function Put(t, w, h, y)
 		t:SetSize(w, h)
 		t:ClearAllPoints()
-		t:SetPoint("CENTER", b, "BOTTOM", 0, y)
+		t:SetPoint("CENTER", b.body, "BOTTOM", 0, y)
 	end
 	b:SetSize(size, middle + size * around)
+	
 	b.halo:SetTexture(IMG .. (deco.halo or "ember"))
-	Put(b.halo, size * (deco.halo and 2.1 or 1.8), size * (deco.halo and 2.1 or 1.8), middle)
-	local glow = ns.Opt(KEY, "glow") or 1
-	b.halo:SetVertexColor(r, g, bl, math.min(1, (deco.halo and 0.9 or 0.7) * glow))
-	-- Deux lueurs : une large qui palpite, une serrée juste derrière le dessin.
-	Put(b.bloom, size * 2.7, size * 2.7, middle)
-	b.bloom:SetVertexColor(r, g, bl, math.min(1, 0.42 * glow))
-	Put(b.aura, size * 1.5, size * 1.5, middle)
-	b.aura:SetVertexColor(0.4 + r * 0.6, 0.4 + g * 0.6, 0.4 + bl * 0.6, math.min(1, 0.38 * glow))
+	local light = LIGHTS[ns.Opt(KEY, "glow")] or LIGHTS[1]
+	local width = size * light.width
+	local haloSize = width * (deco.halo and 2.1 or 1.8)
+	Put(b.halo, haloSize, haloSize, middle)
+	Put(b.bloom, width * 2.7, width * 2.7, middle)
+	Put(b.aura, width * 1.5, width * 1.5, middle)
+	b.halo:SetShown(light.halo > 0)
+	b.bloom:SetShown(light.pulse > 0)
+	b.aura:SetShown(light.aura > 0)
+	b.halo:SetVertexColor(r, g, bl)
+	b.halo:SetAlpha(light.halo)
+	b.bloom:SetVertexColor(r, g, bl, light.pulse)
+	b.aura:SetVertexColor(0.4 + r * 0.6, 0.4 + g * 0.6, 0.4 + bl * 0.6)
+	b.aura:SetAlpha(light.aura)
 	b.ring:SetShown(ring ~= nil)
 	b.glass:SetShown(medal or false)
 	if ring then
@@ -332,7 +363,7 @@ local function Dress(b, what, size)
 	b.icon:SetTexture(IMG .. "nodes\\" .. style .. "\\" .. what.art)
 	Put(b.icon, size * (medal and 0.80 or 1), size * (medal and 0.80 or 1), middle + (medal and size * 0.10 or 0))
 	b.name:ClearAllPoints()
-	b.name:SetPoint("BOTTOM", b, "BOTTOM", 0, middle + size * (ring and not medal and 0.82 or around + 0.06))
+	b.name:SetPoint("BOTTOM", b.body, "BOTTOM", 0, middle + size * (ring and not medal and 0.82 or around + 0.06))
 	b.name:SetText(ns.Opt(KEY, "name") and what.name or "")
 	b.name:SetTextColor(r, g, bl)
 	local rank = skills[LINES[what.genre] or 0]
@@ -347,14 +378,14 @@ local function Dress(b, what, size)
 		star:SetShown(glitter)
 		star:SetSize(size * at[3], size * at[3])
 		star:ClearAllPoints()
-		star:SetPoint("CENTER", b, "BOTTOM", size * at[1] * 1.15, middle + size * at[2] * 1.15)
+		star:SetPoint("CENTER", b.body, "BOTTOM", size * at[1] * 1.15, middle + size * at[2] * 1.15)
 		star:SetVertexColor(0.55 + r * 0.45, 0.55 + g * 0.45, 0.55 + bl * 0.45)
 	end
 	for i, mote in ipairs(b.motes) do
 		mote:SetShown(glitter)
 		mote:SetSize(size * 0.10, size * 0.10)
 		mote:ClearAllPoints()
-		mote:SetPoint("CENTER", b, "BOTTOM", size * (i - 3) * 0.17, middle - size * 0.35)
+		mote:SetPoint("CENTER", b.body, "BOTTOM", size * (i - 3) * 0.17, middle - size * 0.35)
 		mote:SetVertexColor(r, g, bl)
 	end
 	for _, loop in ipairs(b.loops) do
@@ -364,9 +395,22 @@ end
 
 ns.NewBeacon, ns.DressBeacon = NewBeacon, Dress
 
+local previousAlpha
 local function Unfade()
-	if faded then faded:SetAlpha(1) end
-	faded = nil
+	if faded and ns.Readable(faded:GetAlpha()) == 0 then faded:SetAlpha(previousAlpha) end
+	faded, previousAlpha = nil, nil
+end
+
+-- Le jeu peut recréer la barre ou rétablir son opacité après l'apparition.
+local function MaskPlate(plate)
+	local frame = plate.UnitFrame
+	if frame ~= faded then Unfade() end
+	if not frame or frame:IsForbidden() then return end
+	local alpha = ns.Readable(frame:GetAlpha())
+	if alpha and alpha > 0 then
+		faded, previousAlpha = frame, alpha
+		frame:SetAlpha(0)
+	end
 end
 
 local function Clear()
@@ -380,13 +424,9 @@ end
 -- La barre que le jeu accroche à l'objet donne sa place à l'écran. Elle peut arriver un peu après l'objet.
 local function Attach()
 	local plate = current and C_NamePlate.GetNamePlateForUnit("softinteract")
-	if not plate then return end
+	if not plate then return Clear() end
 	if not beacon then beacon = NewBeacon(plate) end
-	Unfade()
-	if plate.UnitFrame then
-		faded = plate.UnitFrame
-		faded:SetAlpha(0)
-	end
+	MaskPlate(plate)
 	beacon.plate = plate
 	beacon:SetParent(plate)
 	beacon:ClearAllPoints()
@@ -417,6 +457,14 @@ local function Check()
 	SetGame("SoftTargetNameplateInteract", current and "1" or ns.db.modules[KEY].kept.SoftTargetNameplateInteract or "0")
 	if current then Attach() else Clear() end
 end
+
+local function FishingChanged(unit)
+    if unit == "player" and ns.Active(KEY) and ns.Opt(KEY, "bobber") then
+        C_Timer.After(0, Check)
+    end
+end
+ns.On("UNIT_SPELLCAST_CHANNEL_START", FishingChanged)
+ns.On("UNIT_SPELLCAST_CHANNEL_STOP", FishingChanged)
 
 ns.On("PLAYER_SOFT_INTERACT_CHANGED", function()
 	local now = GetTime()
@@ -681,11 +729,13 @@ ns.NewModule({
 		{ key = "name", name = L["Afficher le nom"], default = true },
 		{ key = "glitter", name = L["Glitter"], default = true },
 		{ key = "unable", name = L["Cacher ce que je ne peux pas récolter"], default = true },
-		{ key = "chest", name = L["Coffres, caisses et livres"], default = true },
+		{ key = "chest", name = L["Coffres, caisses, tonneaux et livres"], default = true },
+		{ key = "pools", name = L["Bancs de poissons et débris flottants"], default = true },
+		{ key = "bobber", name = L["Mon bouchon de pêche"], default = true },
 		{ key = "quest", name = L["Objets de quête"], default = true },
 		{ key = "mail", name = L["Boîtes aux lettres"], default = true },
 		{ key = "loot", name = L["Cadavres encore pleins de butin"], default = false },
-		{ key = "other", name = L["Tous les autres objets (bancs, portes...)"], default = false },
+		{ key = "other", name = L["Autres objets (sièges, portes…)"], default = false },
 		{ key = "mini", name = L["Emplacements sur la minicarte"], default = true },
 		{ key = "map", name = L["Emplacements sur la carte"], default = true },
 	},
@@ -713,6 +763,14 @@ ns.NewModule({
 				clock = clock + elapsed
 				if clock < 0.05 then return end
 				clock = 0
+				if current and beacon and beacon:IsShown() then
+					local plate = C_NamePlate.GetNamePlateForUnit("softinteract")
+					if plate ~= beacon.plate or ns.Readable(UnitGUID("softinteract")) ~= beacon.guid then
+						Clear()
+					else
+						MaskPlate(plate)
+					end
+				end
 				DrawBig()
 				DrawSmall()
 			end)
@@ -742,14 +800,10 @@ ns.NewModule({
 			local row = ns.Picker(page, label, list, function() return ns.Opt(KEY, key) or default end, function(v) Set(key, v) end)
 			row:SetPoint("TOPLEFT", anchor, "BOTTOMLEFT", column * 540, -14 - line * 36)
 		end
-		Pick(L["Décor"], LOOKS, "look", "auto", 0, 0)
-		Pick(L["Fêtes"], FESTS, "fest", "auto", 1, 0)
-		Pick(L["Pointe"], TIPS, "tip", "auto", 0, 1)
-		Pick(L["Rendu des dessins"], STYLES, "style", "auto", 1, 1)
-		Pick(L["Taille de la balise"], SIZES, "size", 84, 0, 2)
-		Pick(L["Hauteur"], HEIGHTS, "height", 10, 1, 2)
-		Pick(L["Éclat"], GLOWS, "glow", 1, 0, 3)
-		ns.Button(page, L["Ouvrir l'album"], 220, ns.AlbumCommand):SetPoint("TOPLEFT", anchor, "BOTTOMLEFT", 540, -14 - 3 * 36)
+		Pick(L["Fêtes"], FESTS, "fest", "auto", 0, 0)
+		Pick(L["Hauteur"], HEIGHTS, "height", 10, 1, 0)
+        Pick(L["Éclat"], GLOWS, "glow", 1, 0, 1)
+		ns.Button(page, L["Ouvrir l'album"], 220, ns.AlbumCommand):SetPoint("TOPLEFT", anchor, "BOTTOMLEFT", 540, -50)
 		for i, what in ipairs({
 			{ genre = "h", art = "mageroyal", color = GREEN, name = L["Rare"] },
 			{ genre = "m", art = "copper", color = YELLOW, name = L["Probable"] },

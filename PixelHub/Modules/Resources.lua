@@ -192,6 +192,8 @@ local function World(map, x, y)
 	if c then return c[1], c[2] + y * c[4], c[3] + x * c[5] end
 end
 
+ns.RecipePlace, ns.RecipeZone, ns.RecipeWorld = Place, ZoneName, World
+
 -- Tous les points de la recherche, les plus rentables d'abord.
 local function Points()
 	if not found.dots then

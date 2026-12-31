@@ -16,7 +16,7 @@ local GREEN, GOLD, GREY, RED = "|cff5ad973", "|cffffd15c", "|cffa09a90", "|cffff
 
 local window
 local line, offset, goal = nil, 0, nil   -- métier choisi, défilement, compétence visée
-local view = "route"                     -- page : « route » (le chemin) ou « wear » (l'équipement à fabriquer)
+local view = "route"                     -- route, équipement (wear) ou recettes à apprendre (learn)
 local slot, reach = 0, 1                 -- équipement : emplacement choisi (0 : tous), jusqu'où chercher (voir REACH)
 local recipes = {}                       -- métier -> recettes lues
 
@@ -48,9 +48,10 @@ ns.On("TRADE_SKILL_LIST_UPDATE", function()
 	reading = true
 	C_Timer.After(0.5, function()
 		reading = false
-		if C_TradeSkillUI.IsTradeSkillLinked() or C_TradeSkillUI.IsTradeSkillGuild() then return end -- le métier d'un autre
+		if C_TradeSkillUI.IsTradeSkillLinked() or C_TradeSkillUI.IsTradeSkillGuild() or C_TradeSkillUI.IsNPCCrafting and C_TradeSkillUI.IsNPCCrafting() then return end -- le métier d'un autre
 		local mine, new = Mine(), false
-		for _, spell in ipairs(C_TradeSkillUI.GetAllRecipeIDs() or {}) do
+		local getIDs = C_TradeSkillUI.GetAllRecipeIDs or C_TradeSkillUI.GetFilteredRecipeIDs
+		for _, spell in ipairs(getIDs and getIDs() or {}) do
 			if not mine[spell] and M.Learned(spell) then mine[spell], new = true, true end
 		end
 		if new and ns.SortChanged then ns.SortChanged() end
@@ -593,6 +594,264 @@ local function Tip(self)
 	GameTooltip:Show()
 end
 
+-- Origines d'une recette. Ne convertir les points du monde que pour la sélection.
+local labels = { T = L["Maître"], V = L["Marchand"], D = L["Butin"], Q = L["Quête"] }
+local priority = { T = 1, V = 2, Q = 3, D = 4 }
+local function Sources(raw, side)
+	local dbInstances = PixelHubResources.instances or {}
+	local out, kinds, seen, level = {}, {}, {}, nil
+	for kind, id, value, need, plan in raw:gmatch("([TVDQ]):(%d+):(%d+):(%d+):(%d+)") do
+		id, value, need, plan = tonumber(id), tonumber(value), tonumber(need), tonumber(plan)
+		local p = id > 0 and ns.RecipePlace(kind, id)
+		local camp = p and p.camp or ""
+		local friend = camp:find(side, 1, true)
+		local task, faction
+		if kind == "Q" then task, faction = (PixelHubResources.tasks[value] or ""):match("^(.*);(.*)$") end
+		if (not faction or faction == "" or faction == side) and
+			(kind == "D" and not friend or kind ~= "D" and (camp == "" or friend)) then
+			if not seen[kind] then table.insert(kinds, labels[kind]); seen[kind] = true end
+			level = math.min(level or need, need)
+			table.insert(out, { kind = kind, place = p, name = p and p.name or "", task = task,
+				instance = kind == "D" and dbInstances[id],
+				price = kind ~= "Q" and value or 0, level = need, plan = plan })
+		end
+	end
+	return out, table.concat(kinds, " / "), level or 0
+end
+
+-- Le filtre travaille sur les origines déjà filtrées par faction. Une recette ne
+-- figure qu'une fois, même si plusieurs marchands de la zone proposent son plan.
+local function Nearby(entry, zone)
+	if not zone then return end
+	local sources, kinds, seen, level = {}, {}, {}, nil
+	for _, s in ipairs(entry.sources) do
+		if (s.kind == "T" or s.kind == "V") and s.place and s.place.maps[zone] then
+			if not seen[s.kind] then table.insert(kinds, labels[s.kind]); seen[s.kind] = true end
+			level = math.min(level or s.level, s.level)
+			table.insert(sources, s)
+		end
+	end
+	if #sources == 0 then return end
+	table.sort(sources, function(a,b)
+		if a.kind ~= b.kind then return priority[a.kind] < priority[b.kind] end
+		return a.name < b.name
+	end)
+	return { spell=entry.spell, name=entry.name, item=entry.item, rank=entry.rank,
+		sources=sources, kinds=table.concat(kinds, " / "), level=level, zone=zone, teacher=sources[1].name }
+end
+
+local function Destinations(entry)
+	local out = {}
+	local continent, px, py = ns.PlayerWorld()
+	for _, s in ipairs(entry.sources) do
+		local located = false
+		local maps = not s.instance and s.place and s.place.maps or {}
+		if entry.zone then maps = { [entry.zone] = maps[entry.zone] } end
+		for map, spots in pairs(maps) do
+			local best
+			for _, xy in ipairs(spots) do
+				local c, x, y = ns.RecipeWorld(map, xy[1], xy[2])
+				local d = c and c == continent and px and py and (x-px)^2 + (y-py)^2 or math.huge
+				if not best or d < best.distance then
+					best = { source = s, distance = d, map = map, c = c, x = x, y = y,
+						zone = ("%s   %.1f, %.1f"):format(ns.RecipeZone(map), 100*xy[1], 100*xy[2]) }
+				end
+			end
+			if best then table.insert(out, best); located = true end
+		end
+		if not located then table.insert(out, { source = s, distance = math.huge }) end
+	end
+	table.sort(out, function(a,b)
+		if (not a.c) ~= (not b.c) then return not not a.c end
+		local l, r = a.source, b.source
+		if l.kind ~= r.kind then return priority[l.kind] < priority[r.kind] end
+		if entry.zone and l.name ~= r.name then return l.name < r.name end
+		if a.distance ~= b.distance then return a.distance < b.distance end
+		if l.name ~= r.name then return l.name < r.name end
+		return (a.map or 0) < (b.map or 0)
+	end)
+	return out
+end
+
+local function BuildLearn(wide)
+	local page = CreateFrame("Frame", nil, window)
+	page:SetSize(wide, 506)
+	page:SetPoint("TOPLEFT", 20, -134)
+	local selected, at, destinations, cached, catalogue, lastSkill, lastSide
+	local count = 7
+	local function Text(parent, x, y, w, size)
+		local f = ns.Text(parent, size)
+		f:SetPoint("TOPLEFT", x, -y)
+		f:SetWidth(w)
+		f:SetWordWrap(false)
+		return f
+	end
+	local here, lastZone, lastLine = false, nil, nil
+	page.zone = ns.Check(page, L["Dans cette zone"], function() return here end, function(on)
+		here, offset, selected, at = on, 0, nil, 1
+		window.Refresh()
+	end)
+	page.zone:SetWidth(172)
+	page.zone:SetPoint("TOPLEFT", 5, 5)
+	local heading = Text(page, 186, 2, 385, 13)
+	local counter = Text(page, 579, 2, 95, 13)
+	local function Scroll(n)
+		offset = offset + n
+		window.Refresh()
+	end
+	for i, sign in ipairs({"<", ">"}) do
+		ns.Button(page, sign, 30, function() Scroll(i == 1 and -count or count) end):SetPoint("TOPRIGHT", (i-2)*34, 3)
+	end
+	local emptyZone = ns.Text(page, 14, C.dim, "CENTER")
+	emptyZone:SetPoint("TOP", 0, -170)
+	emptyZone:SetWidth(wide-36)
+	local box = CreateFrame("Frame", nil, page)
+	box:SetPoint("BOTTOMLEFT", 0, 6)
+	box:SetSize(wide, 136)
+	ns.Skin(box, false)
+	local title = Text(box, 14, 12, 510, 16)
+	local who = Text(box, 14, 41, 510, 14)
+	local where = Text(box, 14, 68, 510, 14)
+	local extra = Text(box, 14, 96, 510, 13)
+	local number = Text(box, 596, 90, 90, 13)
+	local guide = ns.MainButton(box, L["Tracer le chemin"], 190, function()
+		local d = destinations and destinations[at]
+		if d and d.c and not InCombatLockdown() then ns.GuideTo(d.source.name, d.c, d.x, d.y) end
+	end)
+	guide:SetPoint("TOPRIGHT", -14, -24)
+	page.guide = guide
+	local function Details()
+		local d = destinations[at]
+		guide:SetShown(d and d.c ~= nil or false)
+		number:SetText(#destinations > 1 and ("%d / %d"):format(at, #destinations) or "")
+		for _, b in ipairs(page.arrows) do b:SetShown(#destinations > 1) end
+		local s = d and d.source
+		local raw = s and PixelHubResources.items[s.plan]
+		title:SetText(GOLD .. (raw and raw:match("^[^;]+") or selected.name) .. "|r")
+		who:SetText(s and (labels[s.kind] .. "   " .. s.name) or L["Source inconnue"])
+		where:SetText(d and (d.zone or s.instance and (s.instance .. "  -  " .. L["Position inconnue"]) or L["Position inconnue"]) or "")
+		extra:SetText(s and ((s.task or (s.price > 0 and M.Coins(s.price) or "")) ..
+			(s.level > 1 and "   " .. L["Niveau"] .. " " .. s.level or "")) or "")
+	end
+	page.arrows = {}
+	for i, sign in ipairs({"<", ">"}) do
+		local b = ns.Button(box, sign, 34, function()
+			at = (at - 1 + (i == 1 and -1 or 1)) % #destinations + 1
+			Details()
+		end)
+		b:SetPoint("TOPRIGHT", -14 + (i-2)*156, -83)
+		page.arrows[i] = b
+	end
+	page.rows = {}
+	for i = 1, count do
+		local b = CreateFrame("Button", nil, page)
+		b:SetPoint("TOPLEFT", 0, -30 - (i-1)*47)
+		b:SetSize(wide, 44)
+		local shade = b:CreateTexture(nil, "BACKGROUND")
+		shade:SetAllPoints()
+		local glow = b:CreateTexture(nil, "HIGHLIGHT")
+		glow:SetAllPoints()
+		glow:SetColorTexture(1,1,1,0.09)
+		b.shade = shade
+		b.icon = ns.Icon(b, 32, "INV_Misc_QuestionMark")
+		b.icon:SetPoint("LEFT", 8, 0)
+		b.name = Text(b, 52, 5, 400, 15)
+		b.status = Text(b, 52, 24, 400, 12)
+		b.kind = Text(b, 460, 14, 217, 13)
+		b.rank = Text(b, 682, 13, 54, 15)
+		b:SetScript("OnClick", function()
+			selected, at = b.entry, 1
+			window.Refresh()
+		end)
+		page.rows[i] = b
+	end
+
+	function page.Refresh(skill)
+		local db = PixelHubResources
+		local list, known = {}, Mine()
+		local zone = here and ns.Readable(C_Map.GetBestMapForUnit("player")) or nil
+		if zone == 0 then zone = nil end
+		if zone ~= lastZone or line ~= lastLine then offset, selected, at, lastZone, lastLine = 0, nil, 1, zone, line end
+		local level = ns.Readable(UnitLevel("player")) or 0
+		local side = ns.Camp() == "Alliance" and "A" or "H"
+		if lastSkill ~= line or cached ~= db or lastSide ~= side then
+			lastSide = side
+			lastSkill, cached, catalogue, selected = line, db, {}, nil
+			for spell, raw in pairs(db and db.lessons or {}) do
+				local name, id, rank, item, data = raw:match("^(.-);(%d+);(%d+);(%d+);(.*)$")
+				if tonumber(id) == line then
+					local sources, kinds, need = Sources(data, side)
+					if data == "" or #sources > 0 then
+						table.insert(catalogue, { spell = spell, rank = tonumber(rank), item = tonumber(item),
+							name = C_Spell.GetSpellName(spell) or (name ~= "" and name or "#" .. spell),
+							sources = sources, kinds = kinds, level = need })
+					end
+				end
+			end
+		end
+		local available = 0
+		for _, recipe in ipairs(catalogue or {}) do
+			local e = recipe
+			if here then
+				recipe.byZone = recipe.byZone or {}
+				if zone and recipe.byZone[zone] == nil then recipe.byZone[zone] = Nearby(recipe, zone) or false end
+				e = zone and recipe.byZone[zone]
+			end
+			if e and not known[e.spell] then
+				e.ready = skill.rank >= e.rank and level >= e.level
+				if e.ready then available = available + 1 end
+				table.insert(list, e)
+			end
+		end
+		table.sort(list, function(a,b)
+			if here and a.teacher ~= b.teacher then return a.teacher < b.teacher end
+			if a.ready ~= b.ready then return a.ready end
+			if a.rank ~= b.rank then return a.rank < b.rank end
+			return a.name < b.name
+		end)
+		offset = math.max(0, math.min(offset, #list-count))
+		window.sub:SetText(here and (zone and ns.RecipeZone(zone) .. "   /   " .. L["Maîtres et marchands"] or L["Zone inconnue"])
+			or L["Ouvre le métier en jeu pour actualiser les recettes connues."])
+		heading:SetText(not skill and L["Ce personnage n'a pas encore de métier de fabrication."] or
+			not (db and db.lessons) and L["Données de recettes indisponibles"] or
+			here and not zone and L["Zone inconnue"] or
+			here and #list == 0 and "" or
+			GREEN .. L["À mon niveau"] .. "  " .. available .. "|r      " .. GREY .. L["À venir"] .. "  " .. (#list-available) .. "|r")
+		counter:SetText(#list > 0 and ("%d-%d / %d"):format(offset+1,math.min(offset+count,#list),#list) or "")
+		local visible
+		for i, b in ipairs(page.rows) do
+			b.entry = list[offset+i]
+			if b.entry and b.entry == selected then visible = true end
+		end
+		if not visible then selected, at = list[offset+1], 1 end
+		for _, b in ipairs(page.rows) do
+			local e = b.entry
+			b:SetShown(e ~= nil)
+			if e then
+				local color = e.ready and GREEN or GREY
+				b.shade:SetColorTexture(0,0,0,e == selected and 0.12 or 0.55)
+				b.icon.art:SetTexture(C_Spell.GetSpellTexture(e.spell) or "Interface\\Icons\\INV_Misc_QuestionMark")
+				b.name:SetText(color .. (e == selected and "> " or "") .. e.name .. "|r")
+				b.status:SetText(color .. (e.ready and L["À mon niveau"] or L["À venir"]) .. "   " .. skill.name .. " " .. e.rank ..
+					(e.level > 1 and "   " .. L["Niveau"] .. " " .. e.level or "") .. "|r")
+				b.kind:SetText(color .. (e.teacher or (e.kinds ~= "" and e.kinds or L["Source inconnue"])) .. "|r")
+				b.rank:SetText(color .. e.rank .. "|r")
+			end
+		end
+		emptyZone:SetText(here and zone and skill and #list == 0 and db and db.lessons
+			and L["Aucune recette manquante chez les maîtres et marchands du coin."] or "")
+		box:SetShown(selected ~= nil)
+		if not selected then destinations = {}; guide:Hide() end
+		if selected then
+			destinations = Destinations(selected)
+			at = math.min(at or 1, math.max(1,#destinations))
+			Details()
+		end
+	end
+	return page
+end
+
+
 local function Build()
 	window = CreateFrame("Frame", "PixelHubCraftsFrame", UIParent)
 	window:Hide()
@@ -612,12 +871,12 @@ local function Build()
 	ns.Emblem(window, 40):SetPoint("TOPRIGHT", -54, -16)
 	ns.Button(window, "X", 28, function() window:Hide() end):SetPoint("TOPRIGHT", -16, -18)
 
-	-- Les deux pages.
+	-- Les trois pages.
 	window.views = {}
-	for i, v in ipairs({ { "route", L["Monter le métier"] }, { "wear", L["Équipement à fabriquer"] } }) do
-		local b = ns.Button(window, v[2], 170, function() window.View(v[1]) end)
+	for i, v in ipairs({ { "learn", L["Recettes à apprendre"] }, { "route", L["Monter le métier"] }, { "wear", L["Équipement à fabriquer"] } }) do
+		local b = ns.Button(window, v[2], 158, function() window.View(v[1]) end)
 		b:SetHeight(24)
-		b:SetPoint("TOPRIGHT", -104 - (2 - i) * 176, -14)
+		b:SetPoint("TOPRIGHT", -104 - (3 - i) * 163, -14)
 		window.views[v[1]] = b
 	end
 
@@ -680,6 +939,7 @@ local function Build()
 	window.empty:SetPoint("CENTER")
 	window.empty:SetWidth(420)
 
+	window.learn = BuildLearn(wide)
 	window.wear = BuildWear(wide)
 	window.other = ns.Text(window, 11, C.dim)
 	window.other:SetPoint("BOTTOMLEFT", 22, 58)
@@ -753,13 +1013,14 @@ local function Build()
 		local wear = view == "wear"
 		for name, b in pairs(window.views) do b:SetAlpha(name == view and 1 or 0.55) end
 		window.wear:SetShown(wear)
-		window.other:SetShown(not wear)
-		if wear then
+		window.learn:SetShown(view == "learn")
+		window.other:SetShown(view == "route")
+		if view ~= "route" then
 			for _, r in ipairs(window.rows) do r:Hide() end
 			for _, b in pairs(window.goals) do b:Hide() end
 			window.scene:Hide()
 			window.buy:Hide()
-			return ShowWear()
+			if wear then return ShowWear() end
 		end
 		local skills = Skills()
 		local skill
@@ -768,6 +1029,7 @@ local function Build()
 		skill = skill or skills[1]
 		line = skill and skill.id
 		Tabs(skills, function(s) return s.id == line end)
+		if view == "learn" then return window.learn.Refresh(skill) end
 		local legs, total, guess = {}, 0, false
 		window.needs = {}
 		if skill then
@@ -820,6 +1082,14 @@ local function Build()
 	window:SetScript("OnMouseWheel", function(_, delta) offset = offset - delta; window.Refresh() end)
 	window:SetScript("OnShow", window.Again)
 end
+
+-- Le joueur peut entrer en ville pendant que la page reste ouverte.
+local function RefreshZone()
+	if window and window:IsShown() and view == "learn" then window.Refresh() end
+end
+ns.On("ZONE_CHANGED_NEW_AREA", RefreshZone)
+ns.On("ZONE_CHANGED", RefreshZone)
+ns.On("ZONE_CHANGED_INDOORS", RefreshZone)
 
 function ns.CraftsCommand()
 	if not ns.Active(KEY) then return ns.Print(L["le module Métiers n'est pas actif."]) end
@@ -981,7 +1251,7 @@ ns.On("TRADE_SKILL_SHOW", function()
 		EventRegistry:RegisterCallback("Professions.RecipeListOnEnter", RecipeTip, marks)
 	end
 	C_Timer.After(0, MarkList)
-	-- Deux boutons au-dessus de la fenêtre.
+	-- Trois boutons au-dessus de la fenêtre.
 	if not button and ns.Opt(KEY, "button") then
 		local function Open(which)
 			local info = C_TradeSkillUI.GetBaseProfessionInfo()
@@ -1001,6 +1271,10 @@ ns.On("TRADE_SKILL_SHOW", function()
 		button:SetPoint("BOTTOMRIGHT", ProfessionsFrame, "TOPRIGHT", 0, 3)
 		dress = ns.Button(button, L["Équipement à fabriquer"], 190, function() Open("wear") end)
 		dress:SetPoint("RIGHT", button, "LEFT", -6, 0)
+		local learn = ns.Button(dress, L["Recettes à apprendre"], 176, function()
+			if not InCombatLockdown() then Open("learn") end
+		end)
+		learn:SetPoint("RIGHT", dress, "LEFT", -6, 0)
 	end
 	if button then button:SetShown(ns.Opt(KEY, "button")) end
 end)

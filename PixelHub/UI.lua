@@ -808,6 +808,7 @@ local PAINTINGS = {
 	newquests = { "Camelot160\\Main\\LoadScreen_Camelot_ZephrasIsle", 16 / 9, 0.16, 0.83, 0.7, 0.45, 0.8 },
 	questmobs = { "LoadScreenRaid", 4 / 3, 0.25, 0.775, 0.75, 0.35, 1 },
 	sort = { "LoadScreenDeadmines", 4 / 3, 0.25, 0.79, 0.4, 0.5, 1 },
+	talents = { "LoadScreen_MageArtifact", 16 / 9, 0.26, 0.78, 0.35, 0.43, 1 },
 	crafts = { "LoadScreenRagefireChasm", 4 / 3, 0.25, 0.79, 0.6, 0.6, 1 },
 	secrets = { "LoadScreenSunkenTemple", 4 / 3, 0.25, 0.79, 0.55, 0.5, 1 },
 	album = { "LoadScreenHyjal", 4 / 3, 0.25, 0.775, 0.6, 0.45, 1 },

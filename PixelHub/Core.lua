@@ -3,7 +3,7 @@ local ADDON, ns = ...
 local L = ns.L
 
 ns.modules, ns.byKey = {}, {}
-ns.version = "0.36.6"
+ns.version = "0.36.8"
 ns.author = "Vieuxpixels"
 ns.home = "https://github.com/Vieuxpixels/pixel-hub-forever"
 ns.born, ns.updated = "2026-12-22", "2026-12-30" -- première version, et date de celle-ci (page À propos) : à changer à chaque version
@@ -152,6 +152,8 @@ SlashCmdList.PIXELHUB = function(msg)
 		ns.SortCommand()
 	elseif msg == "metiers" or msg == "métiers" or msg == "metier" then
 		ns.CraftsCommand()
+	elseif msg == "talents" or msg == "talent" then
+		ns.TalentsCommand()
 	elseif msg == "secrets" or msg == "secret" then
 		ns.SecretsCommand()
 	elseif msg == "album" or msg == "herbier" then

@@ -37,10 +37,10 @@ def seen(key, item):
     s = s and s[item]
     return s[2] if s else None
 
-french = {"items": {}, "npcs": {}, "objects": {}}
+french = {"items": {}, "npcs": {}, "objects": {}, "lessons": {}, "tasks": {}, "instances": {}}
 def both(kind, key, english, local):
     """Le nom anglais va dans Data.lua, le nom français (s'il est différent) dans Names_frFR.lua."""
-    english = clean(english or local)
+    english = clean(english or local or "?")
     if local and clean(local) != english: french[kind][key] = clean(local)
     return english
 npcs, objects, items = {}, {}, {}
@@ -106,6 +106,70 @@ for s in items.values():
         if part[0] in "FA": continue
         (used_o if part[0] == "O" else used_n).update(int(x.split("=")[0]) for x in part[2:].split(","))
 
+# Apprentissage indépendant de la rentabilité et des couleurs de progression.
+lessons, tasks, teachers = {}, {}, {}
+for npc, t in pairs(D.trainer):
+    for spell, v in pairs(t.s):
+        if D.recipe[spell]: teachers.setdefault(spell, {})[npc] = v
+
+bosses, instances = {}, {}
+for key, instance in sorted(pairs(D.inst)):
+    for boss in flat(instance.b):
+        for n in flat(boss.n):
+            if instance.n: bosses[n] = (key, instance.n)
+
+def person(n):
+    if not D.npc[n] or not D.npc[n][1] or D.npcgone[n]: return False
+    add(npcs, "c", n)
+    used_n.add(n)
+    return True
+
+for spell, r in sorted(pairs(D.recipe)):
+    if r.s not in (129,164,165,171,185,186,197,202,333): continue
+    sources = []
+    fee = min((v[1] for v in teachers.get(spell, {}).values() if v[1]), default=0)
+    for n in sorted(set(flat(r.t)) | set(teachers.get(spell, {}))):
+        if not person(n): continue
+        v = teachers.get(spell, {}).get(n)
+        sources.append("T:%d:%d:%d:0" % (n, v[1] or fee if v else fee, v[4] or 0 if v else 0))
+    plans = [i for i in flat(r.i) if D.item[i]]
+    for i in plans:
+        min_level = max(0, D.item[i][3] or 0)
+        price = D.iprice[i] and D.iprice[i][1] or 0
+        for n in sorted(set(flat(D.vend[i]))):
+            if person(n): sources.append("V:%d:%d:%d:%d" % (n, price, min_level, i))
+        drops = sorted(duo(F.drop[i] or D.drop[i]), key=lambda x: -x[1])
+        # Les zéros désignent parfois un taux inconnu. Couples confirmés sur
+        # questing.wiki/wow-forever/professions/cooking/ et Wowhead Forever.
+        confirmed = {250186: {1106}, 273102: {645}, 251526: {430, 712}}
+        for n, chance in (drops if i in confirmed else drops[:MOBS]):
+            # Les vendeurs figurent aussi dans drop avec une probabilité nulle.
+            if chance <= 0 and n not in confirmed.get(i, ()): continue
+            if not person(n): continue
+            if n in bosses:
+                key, title = bosses[n]
+                instances[n] = both("instances", n, title, FR.map[key])
+            sources.append("D:%d:0:%d:%d" % (n, min_level, i))
+        for q in flat(D.rew[i]):
+            quest, flags = D.quest[q], D.qflag[q] or ""
+            if not quest or not quest[1] or D.qgone[q] or D.qnoclient[q] or re.search("[xnu]", flags): continue
+            camp = "A" if "A" in flags else "H" if "H" in flags else ""
+            tasks[q] = both("tasks", q, quest[1], FR.quest[q]) + ";" + camp
+            starts = [int(k[1:]) for k in flat(D.qg[q]) if re.fullmatch("c[0-9]+", k) and person(int(k[1:]))]
+            for n in starts or [0]:
+                sources.append("Q:%d:%d:%d:%d" % (n, q, max(min_level, quest[3] or 0), i))
+    # La quête enseigne directement le sort. Point de départ de la suite
+    # (8313 suit 8307), voir wowhead.com/forever/quest=8313.
+    if spell == 24801 and D.quest[8307] and person(15174):
+        tasks[8307] = both("tasks", 8307, D.quest[8307][1], FR.quest[8307]) + ";"
+        sources.append("Q:15174:8307:54:0")
+    product = r.m if r.m and D.item[r.m] else plans[0] if plans else 0
+    name = both("lessons", spell, D.item[product][1], FR.item[product]) if product else ""
+    rank = r.l or 1
+    if rank <= 1 and (r.y or 0) > 90: rank = r.y
+    if spell == 24801: rank = 285
+    lessons[spell] = "%s;%d;%d;%d;%s" % (name, r.s, rank, product, ",".join(sources))
+
 def places(maps):
     return "".join("|%d:%s" % (m, ",".join("%d,%d" % p for p in l)) for m, l in sorted(maps.items()))
 
@@ -128,6 +192,10 @@ with open(OUT, "w", encoding="utf8") as f:
         g = D.gnode[i]
         w('t[%d]="%s;%s;%d%s"\n' % (i, both("objects", i, D.obj[i][1], FR.obj[i]), g.k if g else "c", (g.sk or 0) if g else 0, places(objects[i])))
 with open(OUT, "a", encoding="utf8") as f:
+    f.write("-- lessons : nom;métier;rang;objet; sources T maître V marchand D butin Q quête : PNJ:prix ou quête:niveau:plan\n")
+    for kind, entries in (("lessons", lessons), ("tasks", tasks), ("instances", instances)):
+        f.write("PixelHubResources.%s = {}\nt = PixelHubResources.%s\n" % (kind, kind))
+        for key, value in entries.items(): f.write('t[%d]="%s"\n' % (key, value))
     # Prix chez les marchands, à l'unité : achat (0 si aucun marchand ne le vend sans limite) et revente.
     f.write("t = PixelHubResources.prices\n")
     for i, p in sorted(pairs(D.iprice)):
@@ -137,7 +205,7 @@ with open(OUT, "a", encoding="utf8") as f:
 with open(os.path.join(os.path.dirname(OUT), "Names_frFR.lua"), "w", encoding="utf8") as f:
     f.write("-- Noms français (ForeverDB, GPL-3.0). Fabriqué par PixelHub/dev/make_resources.py : ne pas modifier à la main.\n")
     f.write('if GetLocale() ~= "frFR" then return end\nlocal t = {}\nPixelHubResources.names = { items = t }\n')
-    for kind in ("items", "npcs", "objects"):
+    for kind in ("items", "npcs", "objects", "lessons", "tasks", "instances"):
         if kind != "items": f.write("t = {}\nPixelHubResources.names.%s = t\n" % kind)
         for k in sorted(french[kind]): f.write('t[%d]="%s"\n' % (k, french[kind][k]))
     f.write("""for kind, names in pairs(PixelHubResources.names) do
@@ -147,3 +215,6 @@ end
 PixelHubResources.names = nil
 """)
 print("%d ressources, %d créatures et marchands, %d gisements et coffres, %d Ko" % (len(items), len(used_n), len(used_o), os.path.getsize(OUT) // 1024))
+
+
+

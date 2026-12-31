@@ -44,3 +44,8 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
+
+Class talent trees (Modules/TalentData.lua): ForeverDB 2026.12.30.371 (GPL-3.0, see PixelHub_Resources/CREDITS.txt).
+Talent allocations and tree cross-check: https://github.com/wowsims/forever/tree/02312ef/ui/specs (MIT, licence above).
+Restoration druid: Pixel-Hub adaptation of the 11/7/33 healing distribution for the current Heart of the Wild position.
+https://www.wowhead.com/forever/guide/restoration-druid-healing-guide-for-wow-forever-35079

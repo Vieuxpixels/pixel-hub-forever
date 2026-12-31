@@ -35,15 +35,15 @@ local SECRETS = {
 	{ key = "signs", name = L["Symboles de voyage"], sub = L["Profondeurs de Rochenoire"], icon = "INV_Misc_Map_01", art = "forge", item = 221315,
 		gain = L["Un jouet qui plante un panneau avec ton message."],
 		steps = {
-			{ title = L["Entrer et ne pas traîner"], text = L["Va à l'est de l'Anneau de la Loi. Le voyageur que tu cherches disparaît environ 5 minutes après l'entrée du premier joueur : s'il n'est plus là, réinitialise le donjon."] },
-			{ title = L["Le pont au-dessus de la lave"], text = L["Sur le pont, repère le rebord d'où l'on peut sauter sur la structure voisine."] },
-			{ title = L["Les sauts"], text = L["Du rebord à la plateforme contre le mur, puis à la corniche rocheuse. Un saut raté oblige souvent à recommencer."] },
-			{ title = L["La plateforme cachée"], item = { 221315 }, text = L["Les Symboles de voyage t'y attendent, avec l'Uniforme exigeant de Premo. On peut redescendre d'un saut vers le Seigneur Incendius."] },
+			{ title = L["Entrer et ne pas traîner"], hint = L["Anneau de la Loi"], text = L["Depuis l’Anneau de la Loi, prends le pont à l’est vers le nord. En entrant sur le pont, cherche le nain amical en bas à gauche, au pied du pilier."] },
+			{ title = L["Le pont au-dessus de la lave"], hint = L["Brasero de gauche"], text = L["Dégage le pont. À son extrémité nord, monte sur la rambarde de gauche près du petit brasero. Place-toi contre la paroi."] },
+			{ title = L["Les sauts"], hint = L["Angle du mur"], text = L["Saute en avant sur la plateforme en longeant le mur. Au bout, enfonce-toi dans l’angle, épaule gauche au mur. Laisse-toi tomber sur le rocher."] },
+			{ title = L["La plateforme cachée"], item = { 221315 }, hint = L["Sous le pont"], text = L["Parle au voyageur sur le rocher et termine sa quête avant de prendre la porte. Elle mène au-dessus d’Incendius, sans retour."] },
 		} },
 	{ key = "dawn", name = "Eluvi'tor", sub = L["niveau 60, raid à la fin"], icon = "INV_Sword_39", art = "upgrades", item = 284042,
 		gain = L["Une épée à une main épique, et un feu follet pour compagnon. Longue suite : la dernière étape demande un raid de 40."],
 		steps = {
-			{ title = L["La torche du veilleur"], item = { 280612 }, at = { 1431, 21.0, 32.0 }, text = L["Trouve un garde de nuit mort. Il peut être ici, ou vers 45.9, 78.3 ; 47.8, 59.4 ; 17, 54 ; 30, 67.4."] },
+			{ title = L["La torche du veilleur"], item = { 280612 }, at = { 1431, 21.0, 32.0 }, more = { {1431,45.9,78.3}, {1431,47.7,59.4}, {1431,17.2,54.8}, {1431,30.1,67.5}, {1431,66.1,34.0}, {1431,68.9,69.5}, {1431,28.7,33.3} }, text = L["Cherche le corps d’un veilleur au bois de la Pénombre. Accepte sa quête et rends-la sur place. Clic droit pour examiner le lieu suivant."] },
 			{ title = L["L'héritage antique"], item = { 264908 }, at = { 2521, 42.0, 23.5 }, text = L["Un anneau. Les Éolides le reçoivent de Rorian le Cherchejour (quête « Il est temps de grandir ») ; les autres l'ont trouvé tout en haut du bâtiment voisin, vers 41.7, 23.4."] },
 			{ title = L["La garde antique"], take = { 93161 }, at = { 2521, 58.2, 24.0 }, text = L["Aux ruines, allume la torche du veilleur : la garde d'épée apparaît, et sa quête avec."] },
 			{ title = L["Ealaane Foulenimbus"], done = { 93161 }, at = { 2521, 66.0, 74.3 }, text = L["Apporte-lui la garde."] },
@@ -53,10 +53,10 @@ local SECRETS = {
 			{ title = L["L'esprit bien-né"], at = { 1440, 15.7, 19.4 }, text = L["Porte l'héritage antique au doigt et garde le globe dans tes sacs : l'esprit apparaît sur la plage et t'envoie à la tour."] },
 			{ title = "Athrikus Narassin", item = { 282404 }, at = { 1439, 57.0, 25.0 }, text = L["En haut de la tour. Sa clé ouvre le coffret derrière lui : prends son tome, puis retourne voir l'esprit."] },
 			{ title = L["Mordent Ombrégale"], at = { 2652, 35.0, 46.5 }, text = L["Montre-lui la garde, Eluvi'ana et le tome. Il te demande trois objets de purification."] },
-			{ title = L["L'Étoile d'Élune"], item = { 282548 }, at = { 1444, 58.4, 71.6 }, text = L["À cinq : avec l'héritage antique au doigt, le caveau devient visible. Quatre joueurs actionnent en même temps les interrupteurs (58.5, 71 à l'étage ; 57.3, 71.7 ; 59.7, 72 ; 61.1, 73.6), le cinquième ouvre."] },
+			{ title = L["L'Étoile d'Élune"], item = { 282548 }, at = { 1444, 58.4, 71.6 }, more = { {1444,58.5,71.0}, {1444,57.3,71.7}, {1444,59.7,72.0}, {1444,61.1,73.6} }, names = {L["Caveau"], L["Interrupteur 1 • étage"], L["Interrupteur 2"], L["Interrupteur 3"], L["Interrupteur 4"]}, text = L["Porte l’héritage antique. Quatre joueurs activent les interrupteurs ensemble. Ouvre le caveau au rez-de-chaussée. Clic droit pour choisir un poste."] },
 			{ title = L["La granule abyssale"], item = { 282547 }, at = { 1447, 65.9, 54.1 }, text = L["Dans un coffre sous l'eau. Il faut avoir fini la suite de quêtes de Kirith jusqu'à « Azsharite »."] },
 			{ title = L["Les larmes d'angoisse"], item = { 282431 }, at = { 1452, 53.6, 43.2 }, text = L["Sur les Bien-nés du lac Kel'theril, après avoir parlé à Mordent. Ça ne tombe pas à tous les coups."] },
-			{ title = L["Purifier le globe"], item = { 282699 }, at = { 2482, 72.7, 37.2 }, text = L["Reparle à Mordent avec les trois objets, puis utilise le globe au sanctuaire, à Hyjal. Rapporte ensuite le globe purifié à Mordent."] },
+			{ title = L["Purifier le globe"], item = { 282699 }, at = { 2482, 72.7, 37.2 }, more = { {2652,35.05,46.49} }, names = {L["Sanctuaire de la Coalescence"], L["Mordent Ombrégale"]}, text = L["Avec les trois objets, parle à Mordent. Au sanctuaire de la Coalescence à Hyjal, utilise le globe dans ton sac. Retourne voir Mordent."] },
 			{ title = "Prince Tortheldrin", text = L["À Hache-Tripes, avec dans tes sacs le Sceau royal d'Eldre'Thalas de ta quête de classe. Parle au prince, puis au gardien du savoir Lydros."] },
 			{ title = L["L'arcanum de lien"], item = { 282707, 283387 }, text = L["Un Libram de lien, 1 Diamant noir parfait, 2 Grands éclats brillants et 1 Cristal des arcanes. Utilise-le sur la garde, puis reparle au prince : il te donne une note."] },
 			{ title = "Altairus", item = { 284042 }, at = { 2521, 58.1, 24.1 }, text = L["En raid, avec Eluvi'ana et Quel'Serrar dans le groupe. Pose la garde devant le dragon : son souffle doit la toucher pendant que deux joueurs canalisent chacun leur épée, une dizaine de secondes."] },
@@ -124,11 +124,22 @@ local function Place(at)
 	return ("%s  %.1f, %.1f"):format(info and info.name or L["Zone inconnue"], at[2], at[3])
 end
 
+-- Les variantes d’une étape partagent sa coche d’origine et son identifiant.
+-- Le clic droit prépare la destination, le clic gauche démarre le guidage.
+local function Target(step)
+	local index = step.index or 1
+	local xy = index == 1 and step.at or step.more[index-1]
+	local name = step.names and step.names[index] or step.title
+	return xy, name
+end
+
 local function Go(step)
+	if step.hint then return ns.Print(step.text) end
 	if not step.at then return ns.Print(L["cette étape se passe dans un donjon ou n'a pas de lieu précis."]) end
-	local continent, wx, wy = ns.ToWorld(step.at[1], step.at[2] / 100, step.at[3] / 100)
-	if not continent then return ns.Print((L["le jeu ne sait pas situer cet endroit : %s."]):format(Place(step.at))) end
-	ns.GuideTo(step.title, continent, wx, wy)
+	local pos, name = Target(step)
+	local continent, wx, wy = ns.ToWorld(pos[1], pos[2] / 100, pos[3] / 100)
+	if not continent then return ns.Print((L["le jeu ne sait pas situer cet endroit : %s."]):format(Place(pos))) end
+	ns.GuideTo(name, continent, wx, wy)
 end
 
 ---------------------------------------------------------------- fenêtre
@@ -209,12 +220,30 @@ local function Build()
 			window.Refresh()
 		end)
 		r.check:SetPoint("RIGHT", -6, 0)
-		r:SetScript("OnClick", function(self) Go(self.entry.step) end)
+		r:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+		r:SetScript("OnClick", function(self, button)
+			local step = self.entry.step
+			if button == "RightButton" and step.more then
+				step.index = (step.index or 1) % (#step.more + 1) + 1
+				window.Refresh()
+				if GameTooltip:GetOwner() == self then self:GetScript("OnEnter")(self) end
+			elseif button ~= "RightButton" and not InCombatLockdown() then
+				Go(step)
+			end
+		end)
 		r:SetScript("OnEnter", function(self)
 			GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
 			GameTooltip:SetText(self.entry.step.title, 1, 0.82, 0.36)
 			GameTooltip:AddLine(self.entry.step.text, 1, 1, 1, true)
-			if self.entry.step.at then GameTooltip:AddLine(L["Clic : me guider jusqu'ici"], 0.45, 0.85, 0.45) end
+			local step = self.entry.step
+			if step.more then
+				for n = 1, #step.more + 1 do
+					local pos = n == 1 and step.at or step.more[n-1]
+					local label = step.names and step.names[n] or (L["Lieu %d sur %d"]):format(n,#step.more+1)
+					GameTooltip:AddLine(((step.index or 1) == n and GOLD .. "> " or GREY) .. label .. "   " .. Place(pos) .. "|r")
+				end
+				GameTooltip:AddLine(L["Clic droit : lieu suivant. Clic gauche : me guider."], 0.45, 0.85, 0.45)
+			elseif step.at then GameTooltip:AddLine(L["Clic : me guider jusqu'ici"], 0.45, 0.85, 0.45) end
 			GameTooltip:Show()
 		end)
 		r:SetScript("OnLeave", function() GameTooltip:Hide() end)
@@ -249,7 +278,17 @@ local function Build()
 				r.digit:SetText(offset + i)
 				r.title:SetText((s.done and GREEN or now and GOLD or "") .. s.step.title .. (s.done and "  " .. L["(fait)"] or "") .. "|r")
 				r.text:SetText(s.step.text)
-				r.where:SetText(s.step.at and BLUE .. Place(s.step.at) .. "|r" or GREY .. L["donjon"] .. "|r")
+				local step = s.step
+				local label = step.hint or L["donjon"]
+				if step.at then
+					local point, name = Target(step)
+					local prefix = step.more and ("%d/%d   "):format(step.index or 1,#step.more+1) or ""
+					label = prefix .. Place(point)
+					if step.names then
+						r.title:SetText((s.done and GREEN or now and GOLD or "") .. step.title .. "  |r" .. BLUE .. name .. "|r" .. (s.done and "  " .. L["(fait)"] or ""))
+					end
+				end
+				r.where:SetText((step.at and BLUE or GREY) .. label .. "|r")
 				r:SetAlpha(s.done and 0.6 or 1)
 				r.check:SetShown(not s.sure)
 				r.check.Label(s.done and L["Décocher"] or L["C'est fait"])

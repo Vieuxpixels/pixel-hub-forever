@@ -21,7 +21,7 @@ My game runs in French, so item, quest and place names show in French. On an Eng
 
 ## What's inside
 
-27 modules, each with its own switch. Turn off the ones you don't want, the rest keeps working. Colors follow your faction.
+28 modules, each with its own switch. Turn off the ones you don't want, the rest keeps working. Colors follow your faction.
 
 - **Quests and map**: walking routes with beads on the map and the minimap, medallions on the enemies your quests need, library books, hidden quest chains
 - **Gathering**: beacons over herbs, veins and chests, spots on the map, a 76-slot album, fishing with one key
@@ -30,6 +30,16 @@ My game runs in French, so item, quest and place names show in French. On an Eng
 - **New in 0.36.2**: skill-up chances in the game's profession window, gear you can craft for yourself, gold per hour, best hours to sell, prices shared with your guild (off by default), and "Equip:" effects and set bonuses counted in every comparison
 - **Group**: loot roll history and an end-of-dungeon podium
 - **Comfort**: info bar, minimap button drawer, windows you can move, mail, spell ranks, graphics presets, error log
+
+## New in 0.36.8
+
+- **Talents** — Type `/ph talents` to try 28 PvE builds across all nine classes. Adjust the points and save one plan per class without spending any of your character’s talent points.
+- **Professions** — Open **Recipes to learn** and check **In this zone**. See which recipes you still need from each local trainer or vendor, then select a recipe for directions.
+- **Secrets** — Right-click to cycle through locations in Duskwood, Feralas and Hyjal. In Blackrock Depths, the guide walks you through the jumps from the bridge.
+
+## New in 0.36.7
+
+- **Professions** — Recipes to learn shows missing recipes in green at your skill level and in grey for later. Select a recipe to see known trainers, vendors, quest givers and creatures, then request directions.
 
 ## New in 0.36.6
 
@@ -101,6 +111,7 @@ Type these in the chat. The French names work in an English client, and the othe
 | `/ph gear` | Look for something better in your bags |
 | `/ph find leather` | Where to find a material |
 | `/ph bags` | Bag sorting: keep, sell or auction |
+| `/ph talents` | Simulate talents for all nine classes and save a plan per class |
 | `/ph crafts` | Cheapest way to level a profession |
 | `/ph album` | Gathering album |
 | `/ph fishing` | Swap between fishing pole and weapons |
@@ -148,7 +159,7 @@ Les images plus haut montrent l'addon en anglais ; sur un client français, tout
 
 ## Ce qu'il y a dedans
 
-27 modules, chacun avec son interrupteur. Coupe ceux dont tu ne veux pas, les autres continuent de marcher. Les couleurs suivent ta faction.
+28 modules, chacun avec son interrupteur. Coupe ceux dont tu ne veux pas, les autres continuent de marcher. Les couleurs suivent ta faction.
 
 - **Quêtes et carte** : trajets à pied avec des billes sur la carte et la minicarte, médaillons sur les ennemis utiles à tes quêtes, livres de bibliothèque, suites de quêtes cachées
 - **Récolte** : balises au-dessus des plantes, des filons et des coffres, emplacements sur la carte, album de 76 cases, pêche avec une seule touche
@@ -157,6 +168,16 @@ Les images plus haut montrent l'addon en anglais ; sur un client français, tout
 - **Nouveau dans la 0.36.2** : chances de progresser dans la fenêtre des métiers du jeu, équipement à te fabriquer, or par heure, meilleures heures de vente, prix partagés avec ta guilde (éteint par défaut), effets « Équipé : » et bonus d'ensemble comptés dans chaque comparaison
 - **Groupe** : historique des jets de butin et podium de fin de donjon
 - **Confort** : barre d'infos, tiroir pour les boutons de la minicarte, fenêtres déplaçables, courrier, rangs de sorts, réglages graphiques, journal d'erreurs
+
+## Nouveautés de la 0.36.8
+
+- **Talents** — Tape `/ph talents` pour essayer 28 modèles JcE répartis sur les neuf classes. Ajuste tes points et enregistre un essai par classe sans dépenser les points de ton personnage.
+- **Métiers** — Dans **Recettes à apprendre**, coche **Dans cette zone**. Tu vois les recettes qui te manquent chez chaque maître ou marchand du coin. Sélectionne une recette pour lancer le guidage.
+- **Secrets** — Un clic droit fait défiler les lieux au bois de la Pénombre, à Féralas et à Hyjal. Dans les Profondeurs de Rochenoire, le guide détaille les sauts depuis le pont.
+
+## Nouveautés de la 0.36.7
+
+- **Métiers** — « Recettes à apprendre » affiche en vert les recettes de ton niveau et en gris celles à venir. Choisis une recette pour voir les maîtres, marchands, quêtes ou créatures connus et tracer le chemin.
 
 ## Nouveautés de la 0.36.6
 
@@ -228,6 +249,7 @@ Je fais aussi [Pixel-Cards Forever](https://github.com/Vieuxpixels/pixel-cards-f
 | `/ph stuff` | Chercher mieux que ton équipement dans tes sacs |
 | `/ph trouver cuir` | Où trouver une ressource |
 | `/ph tri` | Tri des sacs : garder, vendre ou mettre aux enchères |
+| `/ph talents` | Simuler les talents des neuf classes et enregistrer un essai par classe |
 | `/ph metiers` | Monter un métier au moindre coût |
 | `/ph album` | Album de récolte |
 | `/ph peche` | Passer de la canne aux armes, et inversement |

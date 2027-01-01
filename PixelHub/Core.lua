@@ -3,10 +3,10 @@ local ADDON, ns = ...
 local L = ns.L
 
 ns.modules, ns.byKey = {}, {}
-ns.version = "0.36.9"
+ns.version = "0.36.10"
 ns.author = "Vieuxpixels"
 ns.home = "https://github.com/Vieuxpixels/pixel-hub-forever"
-ns.born, ns.updated = "2026-12-22", "2026-12-31" -- première version, et date de celle-ci (page À propos) : à changer à chaque version
+ns.born, ns.updated = "2026-12-22", "2027-01-01" -- première version, et date de celle-ci (page À propos) : à changer à chaque version
 
 -- « 2026-12-23 » s'écrit 23/12/2026 en français ; ailleurs on garde la forme internationale, sans ambiguïté.
 function ns.Date(iso)

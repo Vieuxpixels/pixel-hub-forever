@@ -1,17 +1,19 @@
-## 0.36.9 — English
+## English
 
-- **Loot and skinning** — Fixed an empty health bar and duplicate name behind the loot beacon. Enemy nameplates must be enabled for corpse beacons.
-- **Artwork** — New illustrations with a gold wreath and seasonal decorations. In `/ph` → Beacons, choose one of four glow levels. The preview now shows changes in both brightness and halo size.
-- **Fishing** — Toggle fishing pools and floating debris separately from your bobber. Recognized pools show the fish species. The bobber appears when WoW provides an interaction target and a nameplate.
-- **Containers** — The chest setting now includes barrels.
+- **Fishing progress** — Only collected loot counts. Your tracked catch stays first. After three successful casts for that species in the current zone, the counter estimates how much time you still need with your line in the water.
+- **Fishing goal** — Right-click a catch, enter a quantity and press Enter. The counter includes earlier catches from this session. Click the counter to stop tracking.
+- **Lure alert** — A ping and a chat message warn you when 30 seconds remain. You can turn the alert off in Fishing.
+- **Album** — Hover over a fishing entry to see your catches by zone, highest count first. Right-click for more zones or the next species.
 
-Restart the game after updating to load the new artwork.
+- In `/ph` → Beacons, you can now mute the fishing bobber beacon while keeping other beacon sounds. The new option is off by default.
+- The bobber beacon disappears as soon as you stop fishing, even if the game still targets the float.
 
-## 0.36.9 — Français
+## Français
 
-- **Butin et dépeçage** — Correction de la barre de vie vide et du nom en double derrière la balise de butin. Active les barres ennemies pour voir les balises sur les cadavres.
-- **Illustrations** — Nouveaux dessins avec couronne dorée et décors de fête. Dans `/ph` → Balises, choisis parmi quatre niveaux d’éclat. L’aperçu montre désormais les variations de luminosité et de largeur du halo.
-- **Pêche** — Une case pour les bancs de poissons et les débris flottants, une autre pour ton bouchon. Le dessin indique le type de poisson reconnu. La balise du bouchon apparaît quand WoW fournit une cible d’interaction et une barre d’infos.
-- **Contenants** — Le réglage des coffres inclut désormais les tonneaux.
+- **Suivi de pêche** — Seul le butin ramassé compte. La prise suivie reste en tête. Après trois lancers ayant rapporté cette espèce dans la zone, le compteur estime le temps qu’il reste à passer la ligne dans l’eau.
+- **Objectif de pêche** — Fais un clic droit sur une prise, saisis la quantité et valide avec Entrée. Les prises déjà faites pendant la session comptent. Clique sur le compteur pour arrêter le suivi.
+- **Fin de l’appât** — Un son et un message te préviennent 30 secondes avant la fin. Tu peux couper cette alerte dans Pêche.
+- **Album** — Survole une vignette de pêche pour voir tes prises par zone, classées par quantité décroissante. Un clic droit affiche la suite ou l’espèce suivante.
 
-Relance le jeu après la mise à jour pour charger les nouveaux dessins.
+- Dans `/ph` → Balises, coche « Couper le son de la balise du bouchon » pour garder les autres alertes sonores pendant la pêche. Cette case est décochée par défaut.
+- La balise du bouchon disparaît dès la fin de la pêche, même si le jeu cible encore le flotteur.

@@ -332,7 +332,18 @@ do
  local channel=UnitChannelInfo
  local opts=NS.db.modules.beacons
  UnitChannelInfo=function() return C_Spell.GetSpellName(7620) end
- assert(at(G(35591),"Bouchon de pêche"))
+ local originalPlay, sounds = NS.Play, 0
+ NS.Play=function(key) if key=="beacon" then sounds=sounds+1 end end
+ opts.quietBobber=true
+ assert(at(G(35591),"Bouchon de pêche") and sounds==0)
+ UnitChannelInfo=function() return nil end
+ fire("UNIT_SPELLCAST_CHANNEL_STOP","player")
+ assert(not B.shown,"bouchon encore visible après la pêche")
+ flush()
+ opts.quietBobber=false
+ UnitChannelInfo=function() return C_Spell.GetSpellName(7620) end
+ assert(at(G(35591).."1","Bouchon de pêche") and sounds==1)
+ NS.Play=originalPlay
  opts.bobber=false assert(not at(G(35591),"Bouchon de pêche"))
  opts.bobber=true UnitChannelInfo=function() return nil end
  assert(not at(G(35591),"Bouchon de pêche"))
@@ -441,6 +452,30 @@ do local gp,gi,M,CI,sn=GetProfessions,GetProfessionInfo,NS.Market,C_Item,C_Spell
 local real=PixelHubUses PixelHubUses={items={},quests={},lost={},recipes={[186]="9/0/1/5/10/0/1*1",[197]="101/501/1/25/50/0/601*2;102/502/1/30/60/50/501*1+602*1;103/503/40/60/80//601*1;104/504/20/70/90/100/601*1;105/505/60/90/110/10/603*1"}} -- 103 : plan ; 104 : la moins chère une fois apprise
 local P={[601]=10,[602]=5,[603]=500} M.Worth=function(id) return P[id] end M.Price=function() end M.Usual=function() end M.VendorBuy=function() end M.VendorSell=function(id) return id==501 and 3 or 0 end M.Name=function(id) return "Obj"..id end C_Spell.GetSpellName=function(id) return "Sort"..id end CI.GetItemCount=function(i) return i==601 and 5 or 0 end
 SlashCmdList.PIXELHUB("metiers") local W=PixelHubCraftsFrame assert(W.shown) local function legs() local t={} for _,r in ipairs(W.rows) do if r.shown then t[#t+1]=r.leg end end return t end
+do
+ local db,place,zone,world,guide,camp,map=PixelHubResources,NS.RecipePlace,NS.RecipeZone,NS.RecipeWorld,NS.GuideTo,NS.Camp,C_Map.GetBestMapForUnit
+ local area,destination=41,nil
+ PixelHubResources={items={},lessons={[101]="A;197;1;0;T:1:0:1:0",[102]="B;197;1;0;V:2:0:1:0",[103]="C;197;1;0;V:3:0:1:0",[104]="D;197;1;0;T:4:0:1:0"}}
+ NS.Camp=function() return "Alliance" end
+ NS.RecipePlace=function(_,id) return {name="PNJ"..id,camp=id==3 and "H" or "A",maps={[id==4 and 42 or 41]={{0.2,0.3}}}} end
+ NS.RecipeZone=function(id) return "Zone "..id end
+ NS.RecipeWorld=function(id,x,y) return 1,id,12 end
+ NS.GuideTo=function(name,c,x,y) destination={name,x} end
+ C_Map.GetBestMapForUnit=function() return area end
+ W.views.learn.sc.OnClick(W.views.learn)
+ local page=W.learn
+ page.zone.sc.OnClick(page.zone)
+ assert(page.rows[1].entry.teacher=="PNJ1" and page.rows[2].entry.teacher=="PNJ2" and not page.rows[3].entry,"zone et faction")
+ page.rows[2].sc.OnClick(page.rows[2])
+ page.guide.sc.OnClick(page.guide)
+ assert(destination[1]=="PNJ2" and destination[2]==41)
+ area=42 fire("ZONE_CHANGED_NEW_AREA")
+ assert(page.rows[1].entry.teacher=="PNJ4" and not page.rows[2].entry)
+ page.zone.sc.OnClick(page.zone)
+ assert(page.rows[3].entry and not page.rows[4].entry)
+ PixelHubResources,NS.RecipePlace,NS.RecipeZone,NS.RecipeWorld,NS.GuideTo,NS.Camp,C_Map.GetBestMapForUnit=db,place,zone,world,guide,camp,map
+ W.views.route.sc.OnClick(W.views.route)
+end
 local l=legs() assert(#l>=2 and l[1].from==1 and l[#l].to==75,"de 1 à 75") for i=2,#l do assert(l[i].from==l[i-1].to) end for _,x in ipairs(l) do assert(x.r and x.r.spell~=103,"plan inconnu écarté") if x.from<20 then assert(x.r.learn<=x.from) end end assert(l[#l].r.spell==104 and l[#l].lesson==100)
 for _,r in ipairs(W.rows) do if r.shown then r.sc.OnEnter(r) end end
 do local real,id,craft=NS.ResourceShow NS.ResourceShow=function(a,b) id,craft=a,b end W.rows[1].sc.OnClick(W.rows[1]) NS.ResourceShow=real assert(id and craft==true,"une recette ouvre Fabrication") end
@@ -582,10 +617,86 @@ C_Item.EquipItemByName=function(id,s) INV[s]=id if id==6256 then INV[17]=nil end
 fire("PLAYER_EQUIPMENT_CHANGED",16) flush() assert(BOUND==nil and CV.Sound_MusicVolume=="0.1") INV[10]=33
 SlashCmdList.PIXELHUB("peche") assert(INV[16]==6256) fire("PLAYER_EQUIPMENT_CHANGED",16) flush() flush() assert(BOUND=="PAGEDOWN:PixelHubFishingCast" and CV.Sound_MusicVolume=="0" and CV.SoftTargetInteract=="3" and INV[10]==900)
 SPN[7620]={"Pêche",""} local T0=GetTime local now=1000 GetTime=function() return now end fire("UNIT_SPELLCAST_CHANNEL_START","player","g",7620) assert(BOUND=="PAGEDOWN:INTERACTTARGET") now=1012 fire("UNIT_SPELLCAST_CHANNEL_STOP","player","g",7620) assert(BOUND=="PAGEDOWN:INTERACTTARGET")
-local took=0 function IsFishingLoot() return true end function GetNumLootItems() return 1 end function GetLootSlotLink() return "|Hitem:6291:0|h" end function GetLootSlotInfo() return 1,"x",2 end function LootSlot() took=took+1 end fire("LOOT_READY") fire("LOOT_READY") flush() assert(took==1 and BOUND=="PAGEDOWN:PixelHubFishingCast")
+local took=0 function IsFishingLoot() return true end function GetNumLootItems() return 1 end function GetLootSlotLink() return "|Hitem:6291:0|h" end function GetLootSlotInfo() return 1,"x",2 end function LootSlot() took=took+1 end fire("LOOT_READY") fire("LOOT_READY") fire("LOOT_SLOT_CLEARED",1) flush() assert(took==1 and BOUND=="PAGEDOWN:PixelHubFishingCast")
 local Z=PixelHubDB.fishing.zones.Fossoyeuse assert(Z.caught==10 and Z.fish[6291]==2 and PixelHubDB.fishing.bites==776 and Z.wait==32) fire("LOOT_CLOSED") fire("UNIT_SPELLCAST_CHANNEL_START","player","g",7620) fire("UI_ERROR_MESSAGE",1,"Perdu !") assert(Z.escaped==1) fire("UNIT_SPELLCAST_CHANNEL_STOP","player","g",7620) flush()
 set.lure=true LU=3 fire("BAG_UPDATE_DELAYED") flush() assert(BOUND=="PAGEDOWN:PixelHubFishingLure" and PixelHubFishingLure.at.macrotext=="/use item:6529\n/use 16") ENCH={{hasEnchant=true,timeLeft=600000}} fire("BAG_UPDATE_DELAYED") flush() assert(BOUND=="PAGEDOWN:PixelHubFishingCast")
 local W for _,f in ipairs(frames) do if rawget(f,"toggles") then W=f end end assert(W.shown) W.sc.OnUpdate(W,1) print("PECHE",W.skill.text,W.stats[1].text,W.stats[2].text,W.stats[3].text,W.value.text,W.here.text,W.bites.text,W.lureTime.text,W.line.text.text)
+do
+ local oldPrint,oldSound=NS.Print,PlaySound
+ local messages,pings=0,0
+ NS.Print=function() messages=messages+1 end
+ PlaySound=function() pings=pings+1 end
+ do
+  local db=PixelHubDB.fishing.zones
+  local capture=GameTooltip.AddDoubleLine
+  local seen={}
+  GameTooltip.AddDoubleLine=function(_,z,n) if z:sub(1,2)=="  " then table.insert(seen,z..n) end end
+  PixelHubDB.fishing.zones={A={fish={[6291]=4}},B={fish={[6291]=8}},C={fish={[6289]=2}}}
+  SlashCmdList.PIXELHUB("album")
+  local album=PixelHubAlbumFrame
+  album.tabs.f.sc.OnClick(album.tabs.f)
+  local cell=album.cells[1]
+  assert(cell.entry.art=="fish")
+  cell.sc.OnEnter(cell)
+  cell.sc.OnClick(cell,"RightButton")
+  assert(seen[1]=="  C2" and seen[2]=="  B8" and seen[3]=="  A4","espèces et zones de pêche")
+  cell.sc.OnLeave(cell)
+  album:Hide()
+  GameTooltip.AddDoubleLine=capture
+  PixelHubDB.fishing.zones=db
+ end
+ local label=W.goal.Label
+ local progress
+ W.goal.Label=function(v) progress=v label(v) end
+ W.fish[1].sc.OnClick(W.fish[1],"RightButton")
+ W.editor.quantity.GetText=function() return "12" end
+ W.editor.confirm.sc.OnClick(W.editor.confirm)
+ assert(W.goal.shown and progress:find("2/12"))
+ local oldItems=PixelHubDB.album.items
+ PixelHubDB.album.items=CopyTable(oldItems)
+ local oldZones,oldCatches=PixelHubDB.fishing.zones,PixelHubDB.fishing.catches
+ PixelHubDB.fishing.zones,PixelHubDB.fishing.catches={Fossoyeuse={fish={[6291]=2},caught=1,escaped=0}},CopyTable(oldCatches)
+ local oldLink,oldZone=GetLootSlotLink,GetRealZoneText
+ local function catch(id,full)
+  GetLootSlotLink=function() return "|Hitem:"..id..":0|h" end
+  fire("UNIT_SPELLCAST_CHANNEL_START","player","g",7620)
+  now=now+10
+  fire("UNIT_SPELLCAST_CHANNEL_STOP","player","g",7620)
+  fire("LOOT_READY") fire("LOOT_READY")
+  if not full then fire("LOOT_SLOT_CLEARED",1) fire("LOOT_SLOT_CLEARED",1) end
+  fire("LOOT_CLOSED")
+ end
+ catch(6291,true) assert(progress:find("2/12") and PixelHubDB.fishing.zones.Fossoyeuse.fish[6291]==2 and messages==0)
+ for id=99000,99008 do catch(id) end
+ assert(W.fish[1].id==6291 and W.fish[2].id==99008 and W.fish[8].id==99002)
+ catch(6291) catch(6291)
+ assert(progress:find("6/12") and progress:find("~"))
+ GetRealZoneText=function() return "Autre" end fire("ZONE_CHANGED_NEW_AREA")
+ assert(not progress:find("~") and progress:find("6/12"))
+ GetRealZoneText=oldZone fire("ZONE_CHANGED_NEW_AREA")
+ assert(progress:find("~"))
+ catch(6291) catch(6291) catch(6291)
+ assert(progress:find("12/12") and messages==1 and not progress:find("~"))
+ catch(6291) assert(messages==1)
+ PixelHubDB.album.items=oldItems
+ PixelHubDB.fishing.zones,PixelHubDB.fishing.catches=oldZones,oldCatches
+ GetLootSlotLink=oldLink
+ W.goal.sc.OnClick(W.goal) assert(not W.goal.shown) W.goal.Label=label
+ local timer
+ for _,f in ipairs(frames) do if f.sc.OnUpdate then
+  for j=1,10 do local k=debug.getupvalue(f.sc.OnUpdate,j) if k=="elapsedLure" then timer=f end end
+ end end
+ assert(timer and timer.shown)
+ set.lureAlert=true
+ ENCH[1].timeLeft=30000
+ timer.sc.OnUpdate(timer,1) timer.sc.OnUpdate(timer,1)
+ assert(pings==1 and messages==2)
+ ENCH[1].timeLeft=600000 timer.sc.OnUpdate(timer,1)
+ set.lureAlert=false ENCH[1].timeLeft=29000 timer.sc.OnUpdate(timer,1)
+ assert(pings==1 and messages==2)
+ set.lureAlert=true ENCH[1].timeLeft=600000
+ NS.Print,PlaySound=oldPrint,oldSound
+end
 W.lure.sc.OnClick(W.lure,"RightButton",false) W.toggles[1].sc.OnClick(W.toggles[1]) assert(CV.Sound_MusicVolume=="0.1" and CV.SoftTargetInteract=="3") W.toggles[1].sc.OnClick(W.toggles[1]) assert(CV.Sound_MusicVolume=="0")
 W.key.sc.OnClick(W.key) for _,f in ipairs(frames) do if f.sc.OnKeyDown then f.sc.OnKeyDown(f,"LSHIFT") f.sc.OnKeyDown(f,"G") end end assert(BOUND=="G:PixelHubFishingCast")
 fire("PLAYER_REGEN_DISABLED") combat=true assert(BOUND==nil and INV[16]==2493) fire("PLAYER_EQUIPMENT_CHANGED",16) flush() flush() assert(INV[17]==77 and CV.Sound_MusicVolume=="0") combat=false fire("PLAYER_REGEN_ENABLED") flush()
@@ -1047,4 +1158,4 @@ lua.execute('ADDONS[#ADDONS+1]={"MBB","|cff00ff00MinimapButtonButton|r"} ADDONS[
 lua.execute('PixelHubDB.tunes=nil PixelHubDB.modules.gear.tune="Forgé" PixelHubDB.modules.loot.sound=false')
 boot()
 lua.execute('PixelHubDB.album.found.fish=nil do local real=C_Item.GetItemInfoInstant C_Item.GetItemInfoInstant=function(id) if id==6291 or id==6303 or id==6359 or id==2319 then return id,"","","",1,Enum.ItemClass.Tradegoods,5 end return real(id) end end')
-lua.execute('fire("PLAYER_LOGIN") assert(PixelHubDB.tunes.gear=="forged" and PixelHubDB.tunes.loot=="none" and PixelHubDB.modules.loot.sound==nil) assert(not NS.Active("minimap") and not NS.Active("windows") and NS.Active("invites") and NS.Active("loot")) local F=PixelHubDB.album.found assert(F.copper.n==422 and F.ooze_gold.n==2 and F.chest.n==4 and F.copper.by[1436]==111 and PixelHubDB.album.since==1,F.copper.n) assert(F.fish.n==353 and F.fish_fire.n==13 and F.leather_medium.n==27 and not F.eel and not F.fish.first and PixelHubDB.album.caught) for _,m in ipairs(NS.modules) do NS.ShowModule(m.key) end print("TOUT OK")')
+lua.execute('fire("PLAYER_LOGIN") assert(PixelHubDB.tunes.gear=="forged" and PixelHubDB.tunes.loot=="none" and PixelHubDB.modules.loot.sound==nil) assert(not NS.Active("minimap") and not NS.Active("windows") and NS.Active("invites") and NS.Active("loot")) local F=PixelHubDB.album.found assert(F.copper.n==422 and F.ooze_gold.n==2 and F.chest.n==4 and F.copper.by[1436]==111 and PixelHubDB.album.since==1,F.copper.n) assert(F.fish.n==355 and F.fish_fire.n==13 and F.leather_medium.n==27 and not F.eel and not F.fish.first and PixelHubDB.album.caught) for _,m in ipairs(NS.modules) do NS.ShowModule(m.key) end print("TOUT OK")')

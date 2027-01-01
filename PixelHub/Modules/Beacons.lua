@@ -439,7 +439,8 @@ local function Attach()
 		beacon.enter:Play()
 	end
 	local now = GetTime()
-	if (heard[current.guid] or 0) < now then ns.Play("beacon") end
+	local silent = current.genre == "float" and ns.Opt(KEY, "quietBobber")
+	if not silent and (heard[current.guid] or 0) < now then ns.Play("beacon") end
 	heard[current.guid] = now + 60
 end
 
@@ -464,7 +465,13 @@ local function FishingChanged(unit)
     end
 end
 ns.On("UNIT_SPELLCAST_CHANNEL_START", FishingChanged)
-ns.On("UNIT_SPELLCAST_CHANNEL_STOP", FishingChanged)
+ns.On("UNIT_SPELLCAST_CHANNEL_STOP", function(unit)
+	if unit == "player" and current and current.genre == "float" then
+		current = nil
+		Clear()
+	end
+	FishingChanged(unit)
+end)
 
 ns.On("PLAYER_SOFT_INTERACT_CHANGED", function()
 	local now = GetTime()
@@ -732,6 +739,7 @@ ns.NewModule({
 		{ key = "chest", name = L["Coffres, caisses, tonneaux et livres"], default = true },
 		{ key = "pools", name = L["Bancs de poissons et débris flottants"], default = true },
 		{ key = "bobber", name = L["Mon bouchon de pêche"], default = true },
+		{ key = "quietBobber", name = L["Couper le son de la balise du bouchon"], default = false },
 		{ key = "quest", name = L["Objets de quête"], default = true },
 		{ key = "mail", name = L["Boîtes aux lettres"], default = true },
 		{ key = "loot", name = L["Cadavres encore pleins de butin"], default = false },

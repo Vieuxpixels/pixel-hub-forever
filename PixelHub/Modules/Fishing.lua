@@ -310,11 +310,51 @@ local TOGGLES = {
 	{ option = "loot", label = L["Butin"], tip = L["Ramasse tout seul ce que tu pêches."] },
 }
 
+-- Un seul avertissement par appât, même si le panneau est fermé.
+local warned, lureClock = false, CreateFrame("Frame")
+lureClock:Hide()
+local elapsedLure = 0
+lureClock:SetScript("OnUpdate", function(_, elapsed)
+	elapsedLure = elapsedLure + elapsed
+	if elapsedLure < 1 then return end
+	elapsedLure = 0
+	local left = LureOn()
+	if not left or left > 30 then
+		warned = false
+	elseif left > 0 and not warned then
+		warned = true
+		if ns.Opt(KEY, "lureAlert") then
+			PlaySound(SOUNDKIT.MAP_PING)
+			ns.Print(L["Ton appât expire dans %d s."]:format(math.ceil(left)))
+		end
+	end
+end)
+
+-- Temps de ligne à l’eau de cette session, toutes espèces confondues.
+-- Une pile de poissons compte pour un seul lancer dans le seuil de confiance.
+local rates = {}
+local function Estimate(goal, zoneName)
+	local rate = rates[zoneName]
+	local sample = rate and rate.items[goal.id]
+	if not sample or sample.casts < 3 or rate.seconds <= 0 or goal.done then return "" end
+	local seconds = (goal.total - session.fish[goal.id]) * rate.seconds / sample.quantity
+	if seconds < 60 then return L["   ~%d s"]:format(math.ceil(seconds)) end
+	return L["   ~%d min"]:format(math.ceil(seconds / 60))
+end
+
+local function GoalReached()
+	local goal = session.goal
+	if goal and not goal.done and session.fish[goal.id] >= goal.total then
+		goal.done = true
+		ns.Print((L["Objectif atteint : %s (%d/%d)"]):format(goal.name, session.fish[goal.id], goal.total))
+	end
+end
+
 local Refresh, PickKey, Changed -- plus bas
 
 local function BuildWindow()
 	window = CreateFrame("Frame", nil, UIParent)
-	window:SetSize(WIDTH, 420)
+	window:SetSize(WIDTH, 456)
 	window:SetFrameStrata("MEDIUM")
 	window:Hide()
 	ns.Movable(window, "fishing", "RIGHT", -260, 40, L["Pêche"])
@@ -403,6 +443,40 @@ local function BuildWindow()
 	window.bites:SetWidth(WIDTH - 32)
 	window.bites:SetWordWrap(false)
 
+	window.goal = ns.Button(window, "", WIDTH - 32, function()
+		session.goal = nil
+		Refresh()
+	end)
+	window.goal:SetPoint("TOPLEFT", 16, -318)
+	Tip(window.goal, function(tip) tip:SetText(L["Clic : arrêter le suivi"]) end)
+	local editor = CreateFrame("Frame", nil, window)
+	editor:SetSize(WIDTH - 32, 30)
+	editor:SetPoint("TOPLEFT", 16, -318)
+	editor:Hide()
+	window.editor = editor
+	local quantity = ns.Input(editor, 72, "20")
+	quantity:SetNumeric(true)
+	quantity:SetMaxLetters(5)
+	quantity:SetPoint("LEFT")
+	editor.quantity = quantity
+	local function CloseEditor()
+		quantity:ClearFocus()
+		editor:Hide()
+		Refresh()
+	end
+	local function Confirm()
+		local total = tonumber(quantity:GetText())
+		if not total or total < 1 then return end
+		session.goal = { id = editor.item, total = total, name = editor.itemName }
+		GoalReached()
+		CloseEditor()
+	end
+	quantity:SetScript("OnEnterPressed", Confirm)
+	quantity:SetScript("OnEscapePressed", CloseEditor)
+	editor.confirm = ns.Button(editor, L["Objectif"], 105, Confirm)
+	editor.confirm:SetPoint("LEFT", 78, 0)
+	ns.Button(editor, CANCEL, 98, CloseEditor):SetPoint("RIGHT")
+
 	window.empty = ns.Text(window, 12, C.dim)
 	window.empty:SetPoint("TOPLEFT", 16, -292)
 	window.empty:SetText(L["Tes prises s'afficheront ici."])
@@ -416,23 +490,37 @@ local function BuildWindow()
 		f.count = ns.Text(f.icon, 12, nil, "RIGHT")
 		f.count:SetPoint("BOTTOMRIGHT", -2, 2)
 		Tip(f, function(tip, self)
+
 			tip:SetItemByID(self.id)
+			tip:AddLine(L["Clic droit : choisir une quantité pour cette session"], 1, 0.82, 0.36)
 			tip:AddLine((L["Cette session : %d   Depuis toujours : %d"]):format(session.fish[self.id] or 0, Store().catches[self.id] or 0), 0.35, 0.85, 0.45)
+		end)
+		f:RegisterForClicks("RightButtonUp")
+		f:SetScript("OnClick", function(self)
+			if not self.id then return end
+			editor.item = self.id
+			editor.itemName = ns.Readable((C_Item.GetItemInfo(self.id))) or ("#" .. self.id)
+			window.goal:Hide()
+			editor:Show()
+			quantity:SetText(tostring(session.goal and session.goal.id == self.id and session.goal.total or 20))
+			quantity:SetFocus()
+			quantity:HighlightText()
+			GameTooltip:Hide()
 		end)
 		window.fish[i] = f
 	end
 
 	window.key = ns.Button(window, "", 180, function() PickKey() end)
-	window.key:SetPoint("TOPLEFT", 16, -328)
+	window.key:SetPoint("TOPLEFT", 16, -364)
 	window.swap = ns.Button(window, L["Armes"], 100, Swap)
-	window.swap:SetPoint("TOPRIGHT", -16, -328)
+	window.swap:SetPoint("TOPRIGHT", -16, -364)
 	window.toggles = {}
 	for i, t in ipairs(TOGGLES) do
 		local button = ns.Button(window, t.label, 66, function()
 			ns.db.modules[KEY][t.option] = not ns.Opt(KEY, t.option)
 			Changed()
 		end)
-		button:SetPoint("TOPLEFT", 16 + (i - 1) * 74, -364)
+		button:SetPoint("TOPLEFT", 16 + (i - 1) * 74, -400)
 		Tip(button, function(tip)
 			tip:SetText(t.label .. (ns.Opt(KEY, t.option) and L[" : activé"] or L[" : désactivé"]))
 			tip:AddLine(t.tip, 1, 1, 1, true)
@@ -491,9 +579,22 @@ function Refresh()
 	for i = 1, math.min(3, #ids) do table.insert(names, (C_Item.GetItemInfo(ids[i])) or nil) end
 	window.bites:SetText(#names > 0 and L["Ça mord ici : "] .. table.concat(names, ", ") or "")
 
+	local goal = session.goal
+	window.goal:SetShown(goal ~= nil and not window.editor:IsShown())
+	if goal then
+		window.goal.Label(("%s%s   %d/%d|r"):format(goal.done and "|cff5ad973" or "|cffffd100", goal.name, session.fish[goal.id], goal.total) .. Estimate(goal, zoneName))
+	end
 	window.empty:SetShown(#session.order == 0)
+	local tracked = goal and not goal.done and goal.id
+	local index = 1
 	for i, f in ipairs(window.fish) do
-		f.id = session.order[i]
+		if i == 1 and tracked then
+			f.id = tracked
+		else
+			if tracked and session.order[index] == tracked then index = index + 1 end
+			f.id = session.order[index]
+			index = index + 1
+		end
 		f:SetShown(f.id ~= nil)
 		if f.id then
 			f.icon.art:SetTexture((select(5, C_Item.GetItemInfoInstant(f.id))))
@@ -544,6 +645,7 @@ local function Update()
 	local want = pole and ns.Active(KEY)
 	if want ~= fishing then
 		fishing, castAt = want, nil
+		lureClock:SetShown(want)
 		if want then
 			closed = false
 			C_Timer.After(0.5, GearOn)
@@ -582,7 +684,11 @@ ns.On("PLAYER_REGEN_ENABLED", Later)
 ns.On("PLAYER_ENTERING_WORLD", Later)
 ns.On("BAG_UPDATE_DELAYED", function() if fishing then Later() end end)
 ns.On("SKILL_LINES_CHANGED", function() if fishing then Refresh() end end)
-ns.On("ZONE_CHANGED_NEW_AREA", function() if fishing then Refresh() end end)
+local function ZoneChanged()
+	if fishing then Refresh() end
+end
+ns.On("ZONE_CHANGED_NEW_AREA", ZoneChanged)
+ns.On("ZONE_CHANGED", ZoneChanged)
 ns.On("PLAYER_REGEN_DISABLED", function()
 	-- Juste avant le verrouillage du combat : la touche redevient normale et les armes reviennent.
 	if not fishing then return end
@@ -603,6 +709,16 @@ local function Bite()
 	s.wait, s.bites = s.wait + wait, s.bites + 1
 end
 
+local castZone, started
+local function EndCast()
+	if not started then return end
+	local duration = GetTime() - started
+	started = nil
+	if duration <= 0 or duration > LINE_TIME + 1 then return end
+	local rate = rates[castZone]
+	rate.seconds = rate.seconds + duration
+end
+
 local line = CreateFrame("Frame")
 line:RegisterUnitEvent("UNIT_SPELLCAST_CHANNEL_START", "player")
 line:RegisterUnitEvent("UNIT_SPELLCAST_CHANNEL_STOP", "player")
@@ -612,10 +728,14 @@ line:SetScript("OnEvent", function(_, event, _, _, spell)
 	if not spell or C_Spell.GetSpellName(spell) ~= FISHING then return end
 	if event == "UNIT_SPELLCAST_CHANNEL_START" then
 		castAt = GetTime()
+		started = castAt
+		castZone = select(2, Zone())
+		rates[castZone] = rates[castZone] or { seconds = 0, items = {} }
 		session.start = session.start or castAt
 		session.casts = session.casts + 1
 	else
 		-- Le butin arrive juste après la fin de la canalisation : on garde l'heure du lancer un instant.
+		EndCast()
 		local at = castAt
 		C_Timer.After(0.5, function()
 			if castAt == at then castAt = nil; Bind() end
@@ -625,24 +745,22 @@ line:SetScript("OnEvent", function(_, event, _, _, spell)
 	Refresh()
 end)
 
-local looted = false
+-- Mémoriser les emplacements avant le ramassage automatique. Une fermeture
+-- avec des objets encore présents (sacs pleins) abandonne les lignes en attente.
+local pending
 ns.On("LOOT_READY", function()
-	if not fishing or looted or not IsFishingLoot() then return end
-	looted = true
+	if not fishing or pending or not IsFishingLoot() then return end
 	Bite()
+	EndCast()
 	castAt = nil
-	local s, zone = Store(), Zone()
-	session.caught, zone.caught = session.caught + 1, zone.caught + 1
+	local zone, name = Zone()
+	pending = { zone = zone, rate = castZone == name and rates[name], seen = {} }
 	for i = 1, GetNumLootItems() do
 		local link = ns.Readable(GetLootSlotLink(i))
 		local id = link and tonumber(link:match("item:(%d+)"))
 		if id then
 			local count = ns.Readable((select(3, GetLootSlotInfo(i)))) or 1
-			if not session.fish[id] then table.insert(session.order, 1, id) end
-			session.fish[id] = (session.fish[id] or 0) + count
-			s.catches[id] = (s.catches[id] or 0) + count
-			zone.fish[id] = (zone.fish[id] or 0) + count
-			session.value = session.value + ((select(11, C_Item.GetItemInfo(id))) or 0) * count
+			pending[i] = { id = id, count = count }
 		end
 	end
 	if ns.Opt(KEY, "loot") then
@@ -651,7 +769,35 @@ ns.On("LOOT_READY", function()
 	Bind()
 	Refresh()
 end)
-ns.On("LOOT_CLOSED", function() looted = false end)
+
+ns.On("LOOT_SLOT_CLEARED", function(slot)
+	slot = ns.Readable(slot)
+	local item = pending and slot and pending[slot]
+	if not item then return end
+	pending[slot] = nil
+	local id, count = item.id, item.count
+	local s, zone = Store(), pending.zone
+	if not pending.collected then
+		pending.collected = true
+		session.caught, zone.caught = session.caught + 1, zone.caught + 1
+	end
+	if not session.fish[id] then table.insert(session.order, 1, id) end
+	session.fish[id] = (session.fish[id] or 0) + count
+	s.catches[id] = (s.catches[id] or 0) + count
+	zone.fish[id] = (zone.fish[id] or 0) + count
+	session.value = session.value + ((ns.Readable((select(11, C_Item.GetItemInfo(id)))) or 0) * count)
+	if pending.rate then
+		local items = pending.rate.items
+		local sample = items[id] or { casts = 0, quantity = 0 }
+		items[id] = sample
+		if not pending.seen[id] then sample.casts = sample.casts + 1 end
+		pending.seen[id] = true
+		sample.quantity = sample.quantity + count
+	end
+	if session.goal and session.goal.id == id then GoalReached() end
+	Refresh()
+end)
+ns.On("LOOT_CLOSED", function() pending = nil end)
 
 ns.On("UI_ERROR_MESSAGE", function(_, message)
 	if not fishing or ns.Readable(message) ~= ERR_FISH_ESCAPED then return end
@@ -717,6 +863,7 @@ ns.NewModule({
 		{ key = "window", name = L["Fenêtre de pêche quand la canne est en main"], default = true },
 		{ key = "boost", name = L["Bien entendre le bouchon (musique et ambiance coupées)"], default = true },
 		{ key = "lure", name = L["Mettre un appât avec la même touche"], default = true },
+		{ key = "lureAlert", name = L["Prévenir 30 secondes avant la fin de l’appât"], default = true },
 		{ key = "gear", name = L["Mettre ma tenue de pêche avec la canne"], default = true },
 		{ key = "loot", name = L["Ramasser le butin de pêche"], default = true },
 		{ key = "combat", name = L["Reprendre mes armes si on m'attaque"], default = true },

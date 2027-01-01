@@ -326,6 +326,43 @@ local function Guide(e)
 	ns.Print((L["aucun emplacement connu de « %s » sur ce continent."]):format(e.name))
 end
 
+-- Une même vignette peut regrouper plusieurs espèces. Les prises sont stockées par objet.
+local function FishingPlaces(cell)
+	local art = cell.entry.art
+	local fish = {}
+	for zone, stats in pairs(ns.db.fishing and ns.db.fishing.zones or {}) do
+		for id, count in pairs(stats.fish or {}) do
+			if (BY_ITEM[id] or FISH[id] and "fish") == art and count > 0 and zone ~= "?" and zone ~= "" then
+				fish[id] = fish[id] or {}
+				table.insert(fish[id], { name = zone, count = count })
+			end
+		end
+	end
+	local ids = {}
+	for id in pairs(fish) do table.insert(ids, id) end
+	if #ids == 0 then return end
+	table.sort(ids)
+	GameTooltip:AddLine(L["Où pêcher ce poisson ?"], 1, 0.82, 0.36)
+	local index = cell.species or 1
+	if index > #ids then index = 1 end
+	local id = ids[index]
+	local zones = fish[id]
+	table.sort(zones, function(a, b)
+		if a.count == b.count then return a.name < b.name end
+		return a.count > b.count
+	end)
+	GameTooltip:AddLine(ns.Readable((C_Item.GetItemInfo(id))) or ("#" .. id), 0.45, 0.85, 1)
+	local first = cell.firstZone or 1
+	for i = first, math.min(first + 5, #zones) do
+		GameTooltip:AddDoubleLine("  " .. zones[i].name, tostring(zones[i].count), 1, 1, 1, 1, 0.82, 0.36)
+	end
+	if #ids > 1 or #zones > 6 then
+		GameTooltip:AddLine(L["Clic droit : voir la suite des prises"], 1, 0.82, 0.36)
+	end
+	cell.nextZone = first + 6 <= #zones and first + 6 or 1
+	cell.nextSpecies = cell.nextZone == 1 and index % #ids + 1 or index
+end
+
 local function Hover(cell)
 	local e = cell.entry
 	local mine = Store().found[e.art]
@@ -338,7 +375,7 @@ local function Hover(cell)
 		local zones = {}
 		for map, n in pairs(mine.by) do table.insert(zones, { map, n }) end
 		table.sort(zones, function(a, b) return a[2] > b[2] end)
-		if zones[2] then
+		if zones[2] and e.art ~= "eel" and not e.art:find("^fish") then
 			for i = 1, math.min(3, #zones) do GameTooltip:AddDoubleLine("  " .. ZoneName(zones[i][1]), zones[i][2], 0.63, 0.60, 0.57, 0.63, 0.60, 0.57) end
 		end
 	else
@@ -351,6 +388,7 @@ local function Hover(cell)
 		for i = 1, math.min(4, #places) do GameTooltip:AddLine("  " .. ZoneName(places[i].map), 1, 1, 1) end
 		GameTooltip:AddLine(L["Clic : me guider au plus proche"], 0.45, 0.85, 0.45)
 	end
+	if e.art == "eel" or e.art:find("^fish") then FishingPlaces(cell) end
 	GameTooltip:Show()
 end
 
@@ -376,9 +414,21 @@ local function BuildCell(i)
 	cell.name = ns.Text(cell, 11, C.text, "CENTER")
 	cell.name:SetPoint("BOTTOM", 0, 5)
 	cell.name:SetWidth(CELL_W - 12)
-	cell:SetScript("OnEnter", Hover)
+	cell:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+	cell:SetScript("OnEnter", function(self)
+		self.species, self.firstZone = 1, 1
+		self.nextSpecies, self.nextZone = nil, nil
+		Hover(self)
+	end)
 	cell:SetScript("OnLeave", function() GameTooltip:Hide() end)
-	cell:SetScript("OnClick", function(self)
+	cell:SetScript("OnClick", function(self, button)
+		if button == "RightButton" then
+			if self.nextSpecies then
+				self.species, self.firstZone = self.nextSpecies, self.nextZone
+				Hover(self)
+			end
+			return
+		end
 		if next(self.entry.lines) then Guide(self.entry) end
 	end)
 	return cell
